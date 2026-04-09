@@ -64,14 +64,8 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
-			<groupId>com.project</groupId>
-			<artifactId>CRUD</artifactId>
-			<version>0.0.1-SNAPSHOT</version>
-		</dependency>
-		<dependency>
-			<groupId>com.springai</groupId>
-			<artifactId>springAi</artifactId>
-			<version>0.0.1-SNAPSHOT</version>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter</artifactId>
 		</dependency>
 	</dependencies>
 

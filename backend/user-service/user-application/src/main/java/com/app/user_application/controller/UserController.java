@@ -1,6 +1,7 @@
 package com.app.user_application.controller;
 
 import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,7 +11,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import com.app.user_application.entity.User;
+
+import com.app.user_application.entity.Users;
 import com.app.user_application.service.UserService;
 
 @RestController
@@ -22,25 +24,25 @@ public class UserController {
 	
 	//create(Add)
 	@PostMapping("/user")
-	public User createuser(@RequestBody User user) {
+	public Users createuser(@RequestBody Users user) {
 		return  userservice.createuser(user);
 	}
 	
 	//list all users
 	@GetMapping("/user")
-	public List<User> getalluser(){
+	public List<Users> getalluser(){
 		return userservice.getalluser();
 	}
 	
     //get by id
-	@GetMapping("/user")
-	public User getuserbyid(@PathVariable Long id) {
+	@GetMapping("/user/{id}")
+	public Users getuserbyid(@PathVariable Long id) {
 		return userservice.getbyuserid(id);
 	}
 	
 	//update
 	@PutMapping("/user/{id}")
-	public User updateuser( @PathVariable Long id,@RequestBody User user) {
+	public Users updateuser( @PathVariable Long id,@RequestBody Users user) {
 		return userservice.updateuser(id,user);	
 	}
 	

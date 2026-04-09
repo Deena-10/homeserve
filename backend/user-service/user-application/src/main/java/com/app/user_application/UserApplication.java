@@ -1,3 +1,5 @@
+package com.app.user_application;
+
 
 
 import org.springframework.boot.SpringApplication;

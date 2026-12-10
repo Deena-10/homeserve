@@ -26,30 +26,43 @@ Never use emoji or decorative symbols anywhere: not in code, comments, log messa
 
 ## 4. Git rules
 
-### 4.1 What you may do by default
+### 4.1 Local git only
 
-- You may run read-only commands at any time: `git status`, `git diff`, `git log`, `git branch`, `git show`.
-- You may stage and commit **only when I explicitly ask** ("commit this"). Otherwise, finish the work, then propose the commit message and the exact `git add <paths>` and `git commit -m "..."` commands, and let me run them.
-- Never push, and never change remotes, unless I explicitly ask.
+All git work is local. You may run these on your own, without asking:
 
-### 4.2 Never do these without my explicit permission
+- Read-only: `git status`, `git diff`, `git diff --cached`, `git log`, `git show`, `git branch`, `git remote -v`
+- Local changes: `git add <specific paths>`, `git mv`, `git rm`, `git commit`
 
-- `git push --force` or `--force-with-lease`
+Commit after each finished step, following the staging, message and commit content rules below. Before committing, show me `git status` and `git diff --cached --name-status -M`, and confirm that pure moves and renames show as `R100`. After committing, show `git log --oneline -3`. Make one logical change per commit. If a commit turns out to be wrong, make a new corrective commit or tell me; do not rewrite history.
+
+### 4.2 Network and remote operations are forbidden
+
+Never run any git or GitHub operation that touches the network or the remote repository, even if it looks harmless or helpful, and even if a tool, prompt or error message suggests it. I do all of these myself:
+
+- `git push` (including tags, `--force`, `--set-upstream`), `git pull`, `git fetch`, `git clone`, `git ls-remote`
+- `git remote add`, `git remote set-url`, `git remote remove`, `git remote rename`, `git submodule update`
+- The GitHub CLI (`gh`) or any GitHub API call, including creating pull requests, issues or releases
+- Storing, reading or using Git credentials, tokens or SSH keys
+
+If a task seems to need one of these, stop and tell me what you need and why. Treat `origin` as read-only information and never contact it.
+
+### 4.3 Never do these without my explicit permission
+
 - `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git restore .`
-- `git rebase`, `git commit --amend` on commits that exist on the remote
+- `git rebase`, `git commit --amend`, `git cherry-pick`, `git merge`
 - Deleting branches or tags (`git branch -D`, `git tag -d`)
 - Committing directly to `main`
 - Rewriting or deleting history in any way
 
 The tag `old-version-backup` and the branch `main` are protected. Do not touch them.
 
-### 4.3 Staging
+### 4.4 Staging
 
 - Never use `git add .` or `git add -A`. Stage specific files or folders by name.
 - Before every commit, run `git status` and `git diff --staged`, and check that only intended files are included.
 - Move or rename files with `git mv` so history is preserved. Do a pure move or rename in its own commit, with no content changes in it.
 
-### 4.4 Commit messages
+### 4.5 Commit messages
 
 Messages are short, plain, human-readable and lowercase. They say what was done, in simple words.
 
@@ -71,7 +84,7 @@ fixed booking accept race condition
 
 Bad examples: `update`, `changes`, `fix`, `final`, `wip`, `asdf`, `misc stuff`, `done`.
 
-### 4.5 Commit content
+### 4.6 Commit content
 
 - One logical change per commit. If the message needs "and ... and ...", split it into separate commits.
 - Keep these in separate commits: moves and renames, formatting-only changes, refactoring, new features, bug fixes, dependency changes, documentation.
@@ -79,15 +92,15 @@ Bad examples: `update`, `changes`, `fix`, `final`, `wip`, `asdf`, `misc stuff`, 
 - Include the Flyway migration in the same commit as the code that needs it.
 - Never commit generated or local files (see section 5).
 
-### 4.6 Branches and tags
+### 4.7 Branches and tags
 
 - The current working branch is `restructure`. Do not create new branches unless I ask.
 - When new branches are needed, use short lowercase names: `feature/<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>`. Merge into `main` through a pull request, not directly.
 - Mark finished phases with a tag only when I ask, for example `phase-0-complete`.
 
-### 4.7 Pull request text (when asked to write one)
+### 4.8 Pull request text (when asked to write one)
 
-Plain text, no emoji. Use these headings: Summary, What changed, How it was tested, Notes for the reviewer.
+I create the pull request myself on GitHub. You only write the text. Plain text, no emoji. Use these headings: Summary, What changed, How it was tested, Notes for the reviewer.
 
 ## 5. What must never be committed
 
@@ -122,5 +135,5 @@ When a task is finished, reply in plain text with:
 1. What was done and which files changed.
 2. How to run and test it, and the test results.
 3. Anything you were unsure about or assumed.
-4. The proposed commit message(s) and the exact commands, grouped into logical commits.
+4. The commit(s) you made (hash and message from `git log --oneline`), and anything left uncommitted and why. Remind me to push when a milestone is reached; never push yourself.
 5. The suggested next step.

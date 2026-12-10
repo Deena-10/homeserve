@@ -1,292 +1,156 @@
-# 🏠 HomeServ – On-Demand Service Marketplace (PWA)
+# HomeServe
 
-HomeServ is a scalable, real-time service marketplace platform that connects users with nearby service providers (electricians, plumbers, appliance repair, etc.) for immediate or scheduled services.
+HomeServe is a multi-role home service marketplace platform where customers book home services (electrical, plumbing, painting, cleaning, carpentry, AC repair, pest control), providers accept and fulfill jobs, and administrators manage the service catalog, provider verification, and platform operations.
 
-This project follows a **visiting-fee-based model**, where users pay only for inspection, and the actual service (repairs, spare parts) is handled offline between the user and provider.
+- Region: India (primary target: Tamil Nadu)
+- Currency: INR
+- Timezone: Asia/Kolkata (timestamps stored in UTC as `TIMESTAMPTZ`)
 
-The platform is built as a **Progressive Web App (PWA)** using modern technologies and a **production-grade microservices architecture**.
+## Roles
 
----
+| Role | Responsibility | Client App |
+|---|---|---|
+| `CUSTOMER` | Browse catalog, manage addresses, book services, track jobs, submit reviews | `frontend/customer-web` |
+| `PROVIDER` | Onboard with verification documents, configure offered services and availability, accept/complete jobs, view earnings | `frontend/provider-web` |
+| `ADMIN` | Approve/reject providers, manage categories and services, monitor/assign bookings, block/unblock users | `frontend/admin-web` |
 
-## 🚀 Features
+## Architecture
 
-### 👤 User Features
+HomeServe uses a capability-based microservices architecture behind a single API Gateway. Frontends communicate exclusively with the gateway; services do not share database schemas or define cross-service foreign keys.
 
-* Book services (Immediate / Scheduled)
-* Real-time provider matching
-* Secure OTP-based service start
-* Online payment for visiting fee
-* Track booking status
-* Rate & review providers
-* Installable PWA (Add to Home Screen)
-
----
-
-### 👷 Provider Features
-
-* Register with Aadhaar-based verification (mocked)
-* Submit documents & service details
-* Receive real-time booking requests
-* Accept/reject jobs instantly
-* OTP verification at service location
-* Earn via visiting fees + offline services
-
----
-
-## 💡 Business Model
-
-* Users pay a **fixed visiting fee** (e.g., ₹200)
-* Platform takes **20–30% commission**
-* Remaining amount goes to the provider
-* Actual service cost is handled **offline**
-
----
-
-## 🧭 Booking Lifecycle
-
-```
-CREATED
-   ↓
-PAID
-   ↓
-SEARCHING_PROVIDER
-   ↓
-ACCEPTED
-   ↓
-STARTED (OTP Verified)
-   ↓
-COMPLETED
-
-OR
-
-SEARCHING_PROVIDER → EXPIRED → REFUNDED
+```text
+React Apps: customer-web (:5173) | provider-web (:5174) | admin-web (:5175)
+                                    |
+                                  HTTPS/REST
+                                    |
+                     API Gateway (Spring Cloud Gateway :8080)
+                                    |
+     +-------------------+-------------------+-------------------+
+     |                   |                   |                   |
+auth-service        user-service      catalog-service     booking-service
+   (:8081)             (:8082)             (:8083)             (:8084)
+     |                   |                   |                   |
+     +-------------------+-------------------+-------------------+
+                                    |
+          PostgreSQL 17 (schemas: auth, users, catalog, booking)
 ```
 
----
+### Services
 
-## ⚡ Immediate Booking Flow
+| Service | Port | Schema | Ownership |
+|---|---|---|---|
+| `gateway` | 8080 | none | Routing, CORS, JWT validation, `X-User-Id` and `X-User-Role` header propagation |
+| `auth-service` | 8081 | `auth` | Credentials, roles, account status, BCrypt password hashing, JWT and refresh token rotation |
+| `user-service` | 8082 | `users` | Lazy user profiles, customer addresses, provider profiles, offered services, verification documents, availability |
+| `catalog-service` | 8083 | `catalog` | Service categories and service definitions (`FIXED`, `HOURLY`, `PER_SQFT`, `QUOTE`) |
+| `booking-service` | 8084 | `booking` | Bookings with price/address snapshots, status history, problem images, completion OTP, reviews |
 
-1. User requests service
-2. System finds nearby providers (Redis Geo search)
-3. Booking request sent in real-time
-4. First provider accepts
-5. User completes payment
-6. Service starts with OTP verification
+### Architectural Constraints
 
----
+- **Database isolation:** Single PostgreSQL 17 instance with one dedicated schema per service (`auth`, `users`, `catalog`, `booking`). Cross-service references use plain `UUID` columns without foreign keys or cross-schema joins.
+- **Snapshot integrity:** Bookings persist service name, pricing metadata, and address snapshots at booking time so later catalog or profile edits do not alter historical records.
+- **Stateless services:** No local HTTP session state and no local disk persistence for uploads; documents and booking photos use an S3-compatible object store (MinIO locally).
+- **Synchronous MVP integration:** Services communicate over REST (`WebClient`) for internal lookups (`/internal/**`, secured with `INTERNAL_API_KEY` and blocked at the gateway). Asynchronous Kafka events (`notification-service`) and Razorpay payments (`payment-service`) are scoped for post-MVP phases.
+- **Schema governance:** Flyway manages all schema changes (`ddl-auto: validate` in Hibernate).
 
-## 🏗️ Architecture Overview
+## Tech Stack
 
-```
-Frontend (PWA - User & Provider)
-        ↓ REST
-API Gateway (Spring Cloud Gateway)
-        ↓
----------------------------------------------------
-| Auth Service                                    |
-| User Service                                    |
-| Provider Service                                |
-| Booking Service                                 |
-| Matching Service (Redis Geo + Real-time)        |
-| Payment Service                                 |
-| Notification Service                            |
-| Verification Service (Aadhaar Mock)             |
----------------------------------------------------
-        ↓
-Internal Communication → gRPC
-        ↓
-Event Streaming → Kafka
-        ↓
-PostgreSQL + Redis
-```
+- **Backend:** Java 21 (Eclipse Temurin), Spring Boot 3.5.x, Spring Cloud Gateway, Spring Security (JWT + BCrypt), Spring Data JPA, Spring Validation, Spring Boot Actuator, Flyway, Lombok, MapStruct, springdoc-openapi
+- **Frontend:** React 18, TypeScript (strict mode), Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query, Axios, React Hook Form, Zod, Zustand
+- **Data and Storage:** PostgreSQL 17, MinIO (S3-compatible object storage), Redis and Apache Kafka (post-MVP)
+- **Testing and Tooling:** JUnit 5, Mockito, Testcontainers (PostgreSQL), Vitest, React Testing Library, ESLint, Prettier, Docker, Docker Compose, GitHub Actions
 
----
+## Repository Structure
 
-## ⚙️ Tech Stack
-
-### 🎯 Frontend (PWA)
-
-* React + TypeScript + Vite
-* Tailwind CSS
-* Zustand (state management)
-* Axios (API communication)
-* vite-plugin-pwa
-
----
-
-### ⚙️ Backend
-
-* Java + Spring Boot (Microservices)
-* Spring Cloud Gateway
-* Spring Security + JWT
-* REST APIs (external communication)
-* gRPC (internal communication)
-
----
-
-### 📡 Messaging
-
-* Apache Kafka (event-driven architecture)
-
----
-
-### ⚡ Real-time & Caching
-
-* Redis (caching + geo-location search)
-* WebSocket (live updates)
-
----
-
-### 🗄️ Database
-
-* PostgreSQL
-
----
-
-### 💳 Payments
-
-* Razorpay (visiting fee payment)
-
----
-
-## 🔌 Communication Design
-
-### REST (External APIs)
-
-* Frontend → API Gateway
-* Used for:
-
-  * Authentication
-  * Booking creation
-  * Payment initiation
-
----
-
-### gRPC (Internal Communication)
-
-* Booking → Provider (availability check)
-* Booking → User (validation)
-* Payment → Booking (status update)
-* Verification → Provider
-
----
-
-### Kafka (Event-Driven)
-
-**Topics:**
-
-```
-booking.created
-booking.accepted
-provider.verified
-payment.success
-notification.trigger
+```text
+homeserve/
+|-- backend/
+|   |-- gateway/
+|   |-- auth-service/
+|   |-- user-service/
+|   |-- catalog-service/
+|   `-- booking-service/
+|-- frontend/
+|   |-- customer-web/
+|   |-- provider-web/
+|   `-- admin-web/
+|-- infrastructure/
+|   |-- docker-compose.yml
+|   |-- docker-compose.prod.yml
+|   `-- postgres/
+|       `-- init.sql
+|-- docs/
+|   |-- api-spec.md
+|   |-- architecture.md
+|   `-- kafka-events.md
+|-- .github/
+|   `-- workflows/
+|-- .env.example
+|-- AGENTS.md
+|-- MODULES.md
+|-- PROJECT_DETAILS.md
+`-- README.md
 ```
 
----
+## Current Status
 
-## 🧩 Microservices
+The project is currently in **Module 0 (Foundation)** on branch `restructure`. See [MODULES.md](MODULES.md) for the live module checklist.
 
-* **API Gateway** – Entry point, routing, security
-* **Auth Service** – OTP login, JWT generation
-* **User Service** – User profile management
-* **Provider Service** – Provider onboarding & status
-* **Verification Service** – Aadhaar verification (mocked)
-* **Booking Service** – Booking lifecycle & OTP handling
-* **Matching Service** – Nearby provider discovery
-* **Payment Service** – Razorpay integration & webhooks
-* **Notification Service** – SMS/Email/Push notifications
+- Completed: backend folder restructuring and package/artifact standardization (`auth-service`, `user-service`, `booking-service`).
+- Pending in Module 0: Java 21 + Phase 0 dependencies, Maven wrapper regeneration, service configs/Flyway baselines, `gateway` and `catalog-service` skeletons, Docker Compose stack, frontend skeletons, and CI workflow.
 
----
+## Local Development
 
-## 📂 Project Structure
+### Prerequisites
 
-```
-HomeServ_Project/
-│
-├── backend/
-│   ├── api-gateway/
-│   ├── auth-service/
-│   ├── user-service/
-│   ├── provider-service/
-│   ├── booking-service/
-│   ├── matching-service/
-│   ├── payment-service/
-│   ├── notification-service/
-│   ├── verification-service/
-│   ├── proto/
-│   └── common-lib/
-│
-├── frontend/
-│   ├── user-app/
-│   └── provider-app/
-│
-├── infrastructure/
-│   ├── docker/
-│   ├── kubernetes/
-│   ├── kafka/
-│   ├── postgres/
-│   ├── redis/
-│
-├── docs/
-│   ├── architecture.md
-│   ├── api-spec.md
-│   ├── kafka-events.md
-│
-└── README.md
-```
+- JDK 21 (Eclipse Temurin, `JAVA_HOME` configured)
+- Maven 3.10+ (or per-service `./mvnw` / `mvnw.cmd` once wrappers are generated in Module 0.3)
+- Node.js 24+ and npm
+- Docker with Docker Compose
 
----
+### Port Allocation
 
-## 🔐 Security Features
+Docker Compose maps the PostgreSQL container to host port `5433` (`POSTGRES_HOST_PORT=5433`) to avoid colliding with a local PostgreSQL installation on `5432`. Services running inside the Docker network connect to `postgres:5432`; tools and services running directly on the host connect to `localhost:5433`.
 
-* JWT-based authentication
-* Role-based access (USER, PROVIDER, ADMIN)
-* OTP-based service start verification
-* Aadhaar data masking (for demo purposes)
-* Secure payment integration
+### Running Locally (Target Workflow)
 
----
+Once Module 0 foundation tasks (`0.3` through `0.8`) are complete:
 
-## 📱 Progressive Web App (PWA)
+1. Copy environment variables:
 
-* Installable on mobile (Add to Home Screen)
-* Offline support (basic caching)
-* Fast loading & responsive design
-* Push notifications (future enhancement)
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
----
+2. Start the backend infrastructure and services:
 
-## 🚀 Future Enhancements
+   ```powershell
+   docker compose -f infrastructure/docker-compose.yml up --build
+   ```
 
-* AI-based provider matching
-* Push notifications (Firebase)
-* Wallet system
-* Admin dashboard
-* Real-time tracking (maps)
-* Native mobile app (Capacitor / React Native)
+3. Start any frontend application locally:
 
----
+   ```powershell
+   cd frontend/customer-web
+   npm install
+   npm run dev
+   ```
 
-## 📌 Project Status
+4. Verify a backend service build and test suite:
 
-🚧 Currently in **MVP Development Phase**
+   ```powershell
+   cd backend/auth-service
+   .\mvnw.cmd test
+   ```
 
----
+## Documentation
 
-## 👨‍💻 Author
+- [PROJECT_DETAILS.md](PROJECT_DETAILS.md) - Authoritative architecture, schema, endpoint, security, and deployment specification
+- [MODULES.md](MODULES.md) - Ordered module breakdown, workflow stages, and progress tracker
+- [docs/architecture.md](docs/architecture.md) - System diagrams and architectural decisions
+- [docs/api-spec.md](docs/api-spec.md) - REST API reference per service
+- [docs/kafka-events.md](docs/kafka-events.md) - Kafka event contracts (post-MVP)
 
-**Deenadhayalan M**
+## Author
 
----
-
-## ⭐ Support
-
-If you like this project, please ⭐ the repository!
-
----
-
-## 🤝 Contribution
-
-Contributions are welcome!
-Feel free to fork the repo and submit pull requests.
+Deenadhayalan M

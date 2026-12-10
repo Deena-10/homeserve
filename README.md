@@ -80,31 +80,24 @@ homeserve/
 |   `-- postgres/
 |       `-- init.sql
 |-- docs/
-|   |-- api-spec.md
-|   |-- architecture.md
-|   `-- kafka-events.md
 |-- .github/
 |   `-- workflows/
-|-- .env.example
-|-- AGENTS.md
-|-- MODULES.md
-|-- PROJECT_DETAILS.md
-`-- README.md
+`-- .env.example
 ```
 
 ## Current Status
 
-The project is currently in **Module 0 (Foundation)** on branch `restructure`. See [MODULES.md](MODULES.md) for the live module checklist.
+The repository is currently in **Phase 0 (Foundation)** on branch `restructure`.
 
-- Completed: backend folder restructuring and package/artifact standardization (`auth-service`, `user-service`, `booking-service`).
-- Pending in Module 0: Java 21 + Phase 0 dependencies, Maven wrapper regeneration, service configs/Flyway baselines, `gateway` and `catalog-service` skeletons, Docker Compose stack, frontend skeletons, and CI workflow.
+- Completed: backend service directory flattening and package/artifact standardization (`auth-service`, `user-service`, `booking-service`).
+- In progress: Java 21 alignment, Maven wrapper regeneration, service configuration and Flyway baselines, `gateway` and `catalog-service` skeletons, Docker Compose stack, frontend skeletons, and CI workflow.
 
 ## Local Development
 
 ### Prerequisites
 
 - JDK 21 (Eclipse Temurin, `JAVA_HOME` configured)
-- Maven 3.10+ (or per-service `./mvnw` / `mvnw.cmd` once wrappers are generated in Module 0.3)
+- Maven 3.10+ (or per-service `./mvnw` / `mvnw.cmd` wrappers)
 - Node.js 24+ and npm
 - Docker with Docker Compose
 
@@ -114,7 +107,7 @@ Docker Compose maps the PostgreSQL container to host port `5433` (`POSTGRES_HOST
 
 ### Running Locally (Target Workflow)
 
-Once Module 0 foundation tasks (`0.3` through `0.8`) are complete:
+Once the Phase 0 foundation services and infrastructure files are in place:
 
 1. Copy environment variables:
 
@@ -142,14 +135,6 @@ Once Module 0 foundation tasks (`0.3` through `0.8`) are complete:
    cd backend/auth-service
    .\mvnw.cmd test
    ```
-
-## Documentation
-
-- [PROJECT_DETAILS.md](PROJECT_DETAILS.md) - Authoritative architecture, schema, endpoint, security, and deployment specification
-- [MODULES.md](MODULES.md) - Ordered module breakdown, workflow stages, and progress tracker
-- [docs/architecture.md](docs/architecture.md) - System diagrams and architectural decisions
-- [docs/api-spec.md](docs/api-spec.md) - REST API reference per service
-- [docs/kafka-events.md](docs/kafka-events.md) - Kafka event contracts (post-MVP)
 
 ## Author
 

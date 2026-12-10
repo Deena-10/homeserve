@@ -6,7 +6,8 @@ These rules apply to every AI agent working in this repository. They are always 
 
 - Read `PROJECT_DETAILS.md` in the repository root before doing any work. It defines the architecture, folder layout, features, conventions and build phases.
 - Do not invent features, services, folders or dependencies that are not described there. If something is unclear or missing, ask a short question first.
-- Work one phase at a time, in the order given in `PROJECT_DETAILS.md`. Do not scaffold future phases early.
+- Read `MODULES.md` as well. It splits the project into modules and defines the order and the workflow for each one.
+- Work on **one module at a time**, only the module I name, in the order given in `MODULES.md`. Follow its four stages (plan, backend, frontend, close) and stop at the end of each stage until I say "continue". Do not start or scaffold future modules early.
 - If a rule here conflicts with `PROJECT_DETAILS.md`, stop and ask which one wins.
 
 ## 2. Working standard
@@ -128,7 +129,14 @@ These files **must** be committed: `application.yml` and `application-dev/prod.y
 - Keep `.gitignore` tidy and grouped. Do not add broad patterns such as `*.properties`, `*.sql`, `*.yml` or `.env.*` without an exception for files that must be tracked.
 - Keep the README at the repository root current: what the project is, how to run it locally, and where to find the docs.
 
-## 8. Reporting after each task
+## 8. Module discipline
+
+- Build only what the current module lists. If you find something that belongs to a later module, write it down as a follow-up in your report instead of building it.
+- Do not change files outside the module's services and apps unless the module requires it. If it does, say so before touching them.
+- Update the progress tracker in `MODULES.md` only at the end of a module, in its own commit.
+- If you are unsure whether something is in scope, ask.
+
+## 9. Reporting after each task
 
 When a task is finished, reply in plain text with:
 

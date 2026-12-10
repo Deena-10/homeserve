@@ -1,4 +1,4 @@
-package com.app.Auth_service;
+package com.homeserve.auth;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

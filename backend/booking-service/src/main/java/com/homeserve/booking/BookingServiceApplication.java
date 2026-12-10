@@ -1,4 +1,4 @@
-package com.app.Booking_service;
+package com.homeserve.booking;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

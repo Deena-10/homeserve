@@ -1,4 +1,4 @@
-package com.app.Auth_service;
+package com.homeserve.auth;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

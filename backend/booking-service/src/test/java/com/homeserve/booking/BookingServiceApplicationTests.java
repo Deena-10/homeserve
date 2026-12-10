@@ -1,4 +1,4 @@
-package com.app.Booking_service;
+package com.homeserve.booking;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

@@ -67,3 +67,18 @@ dump.rdb
 *.swo
 *.tmp
 *.temp
+
+
+# AI tooling files (Antigravity and others)
+.agents/
+.agent/
+.gemini/
+.antigravity/
+.cursor/
+.claude/
+GEMINI.md
+CLAUDE.md
+ai-notes/
+/implementation_plan.md
+/task.md
+/walkthrough.md

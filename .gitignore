@@ -1,20 +1,14 @@
-Secrets & Environment Files
+# Secrets and environment files
 .env
 .env.*
+!.env.example
 *.env
 application-local.yml
-application-dev.yml
-application-prod.yml
-application-*.yml
-*.properties
-
-#secrets
+application-local.properties
 secrets/
 keys/
 *.pem
 *.key
-
-# Java / Spring Boot
 
 # Maven
 target/
@@ -28,10 +22,7 @@ pom.xml.next
 build/
 !gradle/wrapper/gradle-wrapper.jar
 
-# Logs
-*.log
-
-# IntelliJ / Eclipse
+# IDE
 .idea/
 *.iml
 *.ipr
@@ -39,50 +30,39 @@ build/
 .settings/
 .project
 .classpath
+.vscode/
 
 # OS files
 .DS_Store
 Thumbs.db
 
-# Node / React / PWA
-
+# Node / React
 node_modules/
 dist/
-build/
 .cache/
 .vite/
 coverage/
-
-# Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Docker / Infra
+# Docker / local overrides
 docker-compose.override.yml
 *.pid
 
-
-# Database / Local Data
-
-*.sql
+# Local data and dumps (do NOT ignore *.sql: Flyway migrations and init.sql must be committed)
 *.dump
 *.bak
-
-
-# Redis / Kafka Temp Files
 dump.rdb
+
+# Logs
 *.log
 
-
 # Testing
-
 /test-output/
 /reports/
 
-
-#Misc
-
+# Misc
 *.swp
 *.swo
 *.tmp

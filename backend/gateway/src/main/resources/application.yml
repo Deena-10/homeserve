@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: gateway
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth-service
+              uri: ${gateway.services.auth-url}
+              predicates:
+                - Path=/api/auth/**,/api/admin/auth/**
+            - id: user-service
+              uri: ${gateway.services.user-url}
+              predicates:
+                - Path=/api/users/**,/api/providers/**,/api/provider/profile/**,/api/provider/services/**,/api/provider/documents/**,/api/provider/availability/**,/api/provider/online/**,/api/admin/providers/**
+            - id: catalog-service
+              uri: ${gateway.services.catalog-url}
+              predicates:
+                - Path=/api/catalog/**,/api/admin/catalog/**
+            - id: booking-service
+              uri: ${gateway.services.booking-url}
+              predicates:
+                - Path=/api/bookings/**,/api/provider/bookings/**,/api/provider/earnings/**,/api/admin/bookings/**,/api/admin/stats/**
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${gateway.cors.allowed-origins}
+                allowed-methods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowed-headers:
+                  - "*"
+                allow-credentials: true
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: when_authorized

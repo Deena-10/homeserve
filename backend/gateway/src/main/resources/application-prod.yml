@@ -1,0 +1,8 @@
+gateway:
+  services:
+    auth-url: ${AUTH_SERVICE_URL}
+    user-url: ${USER_SERVICE_URL}
+    catalog-url: ${CATALOG_SERVICE_URL}
+    booking-url: ${BOOKING_SERVICE_URL}
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS}

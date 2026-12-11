@@ -11,6 +11,9 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      hibernate:
+        default_schema: booking
   flyway:
     enabled: true
     schemas: booking

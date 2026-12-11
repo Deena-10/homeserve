@@ -1,3 +1,7 @@
+spring:
+  datasource:
+    password: ${POSTGRES_PASSWORD}
+
 springdoc:
   api-docs:
     enabled: false

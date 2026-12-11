@@ -18,7 +18,7 @@ The agent updates this table at the end of each module (in its own commit, messa
 | 0.2 | Rename packages and ids, remove old user prototype | [x] done |
 | 0.3 | Java 21, dependencies, Maven wrapper | [x] done |
 | 0.4 | Config, Flyway baseline, health-only security, Testcontainers tests | [x] done |
-| 0.5 | Dockerfile and README per backend service | [ ] |
+| 0.5 | Dockerfile and README per backend service | [x] done |
 | 0.6 | Gateway and catalog-service skeletons | [ ] |
 | 0.7 | Infrastructure: env example, init.sql, docker compose | [ ] |
 | 0.8 | Frontend skeletons (three apps) | [ ] |

@@ -136,6 +136,16 @@ These files **must** be committed: `application.yml` and `application-dev/prod.y
 - Update the progress tracker in `MODULES.md` only at the end of a module, in its own commit.
 - If you are unsure whether something is in scope, ask.
 
+### Configuration changes need my approval
+
+Configuration files are the most sensitive part of the project. You may write them, but never silently.
+
+- Configuration means: dependency and version changes in `pom.xml` or `package.json`, `application*.yml`, `Dockerfile`, `docker-compose*.yml`, `.env*`, `init.sql`, Flyway migrations, CI workflows, ports, security settings, and anything that holds credentials.
+- Before you create or change any of these, show me the file path, the exact content or diff, and a one-sentence reason in plain words. Then wait for my yes. My approval covers that change only, not later ones.
+- Handle one configuration file or one small group at a time, unless I tell you to batch them.
+- Use placeholders only for secrets. In `application-prod.yml`, database passwords, JWT secrets and API keys must have no default value, so the service fails to start if they are missing.
+- Do not put machine-specific workarounds into repository files (for example SSL truststore flags, absolute paths or local proxy settings). Tell me about the problem and use the workaround on the command line only.
+
 ## 9. Reporting after each task
 
 When a task is finished, reply in plain text with:

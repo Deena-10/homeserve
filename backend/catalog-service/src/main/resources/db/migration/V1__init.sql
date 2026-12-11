@@ -1,0 +1,1 @@
+-- Baseline Flyway migration for catalog-service (catalog schema)

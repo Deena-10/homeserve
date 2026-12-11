@@ -1,0 +1,1 @@
+-- Baseline Flyway migration for booking-service (booking schema)

@@ -1,7 +1,13 @@
 package com.homeserve.booking;
 
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -10,6 +16,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +41,9 @@ class BookingServiceApplicationTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Value("${app.jwt.secret}")
+    private String jwtSecret;
 
     @Test
     void contextLoads() {
@@ -59,8 +73,31 @@ class BookingServiceApplicationTests {
     }
 
     @Test
-    void otherEndpointsAreDenied() throws Exception {
+    void unauthenticatedRequestsReturnJson401() throws Exception {
         mockMvc.perform(get("/api/test"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void internalEndpointRejectsJwtWithoutInternalKey() throws Exception {
+        Instant now = Instant.now();
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer("homeserve-auth")
+                .subject(UUID.randomUUID().toString())
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plusSeconds(300)))
+                .claim("role", "ADMIN")
+                .build();
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+        jwt.sign(new MACSigner(jwtSecret.getBytes(StandardCharsets.UTF_8)));
+
+        mockMvc.perform(get("/internal/test")
+                        .header("Authorization", "Bearer " + jwt.serialize()))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/internal/test")
+                        .header("X-Internal-Api-Key", "wrong-key"))
+                .andExpect(status().isUnauthorized());
     }
 }

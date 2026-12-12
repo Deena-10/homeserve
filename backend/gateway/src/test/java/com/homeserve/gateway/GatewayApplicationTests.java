@@ -36,6 +36,17 @@ class GatewayApplicationTests {
     }
 
     @Test
+    void actuatorHealthAllowsConfiguredCorsOrigin() {
+        webTestClient.get()
+                .uri("/actuator/health")
+                .header("Origin", "http://localhost:5173")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:5173")
+                .expectHeader().valueEquals("Access-Control-Allow-Credentials", "true");
+    }
+
+    @Test
     void authRouteIsLoaded() {
         List<Route> routes = routeLocator.getRoutes().collectList().block();
         assertThat(routes).isNotNull();

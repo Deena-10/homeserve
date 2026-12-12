@@ -48,6 +48,11 @@ management:
     web:
       exposure:
         include: health
+      cors:
+        allowed-origins: ${gateway.cors.allowed-origins}
+        allowed-methods: GET,OPTIONS
+        allowed-headers: "*"
+        allow-credentials: true
   endpoint:
     health:
       show-details: when_authorized

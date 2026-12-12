@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { CategoriesPage } from './pages/CategoriesPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { ServicesPage } from './pages/ServicesPage';
 
 const queryClient = new QueryClient();
 
@@ -17,6 +19,22 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="ADMIN">
                 <HomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/catalog/categories"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <CategoriesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/catalog/services"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <ServicesPage />
               </ProtectedRoute>
             }
           />

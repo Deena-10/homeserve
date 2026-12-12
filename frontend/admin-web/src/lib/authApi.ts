@@ -2,9 +2,14 @@ import axios from 'axios';
 import { apiClient } from './api';
 import type { AuthResponse, LoginPayload } from '../types/auth';
 
+interface FieldErrorItem {
+  field: string;
+  message: string;
+}
+
 interface ApiErrorPayload {
   message?: string;
-  fieldErrors?: Record<string, string>;
+  fieldErrors?: FieldErrorItem[] | Record<string, string>;
 }
 
 export async function login(payload: LoginPayload): Promise<AuthResponse> {
@@ -35,7 +40,11 @@ export function extractApiErrorMessage(
   if (!data) {
     return fallback;
   }
-  if (data.fieldErrors) {
+  if (Array.isArray(data.fieldErrors) && data.fieldErrors.length > 0) {
+    const first = data.fieldErrors[0];
+    return `${first.field}: ${first.message}`;
+  }
+  if (data.fieldErrors && !Array.isArray(data.fieldErrors)) {
     const firstEntry = Object.entries(data.fieldErrors)[0];
     if (firstEntry) {
       return `${firstEntry[0]}: ${firstEntry[1]}`;

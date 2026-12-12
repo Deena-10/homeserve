@@ -1,8 +1,14 @@
 # customer-web
 
-Customer-facing React web application for HomeServe (service discovery, booking, tracking, reviews, and address management).
+Customer-facing React web application for HomeServe (authentication, service discovery, booking, tracking, reviews, and address management).
 
 - Port: `5173`
+
+## Pages (current)
+
+- `/login` - Customer sign-in
+- `/register` - Customer self-registration (`CUSTOMER` role)
+- `/` - Protected Customer Portal (`CUSTOMER` role required) with sign-out and gateway health check
 
 ## Environment Variables
 

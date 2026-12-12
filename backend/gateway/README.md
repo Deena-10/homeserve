@@ -1,6 +1,6 @@
 # gateway
 
-Reactive API Gateway for HomeServe built with Spring Cloud Gateway WebFlux. Routes external `/api/**` traffic to backend services and enforces CORS. Does not expose `/internal/**`.
+Reactive API Gateway for HomeServe built with Spring Cloud Gateway WebFlux. Validates HS256 JWTs (`iss=homeserve-auth`), strips client-supplied `X-User-Id` and `X-User-Role` headers and sets them from validated claims, enforces route authorization and CORS, and never routes `/internal/**`.
 
 - Port: `8080` (override with `PORT`)
 - Schema: none
@@ -13,6 +13,13 @@ Reactive API Gateway for HomeServe built with Spring Cloud Gateway WebFlux. Rout
 - `/api/catalog/**`, `/api/admin/catalog/**` -> `catalog-service`
 - `/api/bookings/**`, `/api/provider/bookings/**`, `/api/provider/earnings/**`, `/api/admin/bookings/**`, `/api/admin/stats/**` -> `booking-service`
 
+## Security Rules
+
+- Public: `GET /actuator/health/**`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/catalog/**`, `GET /api/providers/**`, `OPTIONS /**`
+- `ADMIN` only: `/api/admin/**`
+- All other matched `/api/**` routes require a valid JWT
+- `/internal/**` is unrouted (`404`)
+
 ## Environment Variables
 
 | Variable | Default (dev) | Purpose |
@@ -24,6 +31,7 @@ Reactive API Gateway for HomeServe built with Spring Cloud Gateway WebFlux. Rout
 | `CATALOG_SERVICE_URL` | `http://localhost:8083` (no default in `prod`) | Upstream URL for `catalog-service` |
 | `BOOKING_SERVICE_URL` | `http://localhost:8084` (no default in `prod`) | Upstream URL for `booking-service` |
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:5174,http://localhost:5175` (no default in `prod`) | Comma-separated CORS allowed origins |
+| `JWT_SECRET` | dev fake secret >= 32 chars (no default in `prod`) | HS256 JWT validation secret |
 
 ## How to Run
 

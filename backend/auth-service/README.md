@@ -1,6 +1,6 @@
 # auth-service
 
-Authentication and account status service for HomeServe. Owns user login credentials, roles (`CUSTOMER`, `PROVIDER`, `ADMIN`), JWT issuance, and refresh token rotation.
+Authentication and account status service for HomeServe. Owns user login credentials (`auth_users`), roles (`CUSTOMER`, `PROVIDER`, `ADMIN`), HS256 JWT issuance, SHA-256 hashed refresh token rotation, seed admin bootstrap, and admin user management.
 
 - Port: `8081` (override with `PORT`)
 - Schema: `auth`
@@ -9,10 +9,17 @@ Authentication and account status service for HomeServe. Owns user login credent
 
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)
+- `POST /api/auth/register` - Register `CUSTOMER` or `PROVIDER` (`ADMIN` forbidden)
+- `POST /api/auth/login` - Authenticate active user and issue access + refresh tokens
+- `POST /api/auth/refresh` - Rotate refresh token (revoked token reuse revokes all active tokens)
+- `POST /api/auth/logout` - Revoke submitted refresh token (authenticated)
+- `POST /api/auth/change-password` - Update BCrypt password and revoke active refresh tokens (authenticated)
+- `GET /api/admin/auth/users` - Paginated user search (`ADMIN` only)
+- `PATCH /api/admin/auth/users/{id}/status` - Block or activate user (`ADMIN` only; blocking revokes refresh tokens)
 
 ## Environment Variables
 
-| Variable | Default | Purpose |
+| Variable | Default (dev) | Purpose |
 |---|---|---|
 | `PORT` | `8081` | HTTP server port |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Active Spring profile (`dev` or `prod`) |
@@ -20,7 +27,13 @@ Authentication and account status service for HomeServe. Owns user login credent
 | `POSTGRES_PORT` | `5433` | PostgreSQL port |
 | `POSTGRES_DB` | `homeserve` | PostgreSQL database name |
 | `POSTGRES_USER` | `homeserve` | PostgreSQL username |
-| `POSTGRES_PASSWORD` | `change_me` | PostgreSQL password |
+| `POSTGRES_PASSWORD` | `change_me` (no default in `prod`) | PostgreSQL password |
+| `JWT_SECRET` | dev fake secret >= 32 chars (no default in `prod`) | HS256 JWT signing secret |
+| `JWT_ACCESS_TTL_MINUTES` | `15` | Access token lifetime in minutes |
+| `JWT_REFRESH_TTL_DAYS` | `7` | Refresh token lifetime in days |
+| `INTERNAL_API_KEY` | dev fake key (no default in `prod`) | Header secret for `/internal/**` |
+| `ADMIN_EMAIL` | `admin@homeserve.local` (no default in `prod`) | Seed admin email |
+| `ADMIN_PASSWORD` | dev fake password (no default in `prod`) | Seed admin password |
 
 ## How to Run
 

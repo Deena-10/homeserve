@@ -1,8 +1,13 @@
 # admin-web
 
-Admin-facing React web application for HomeServe (provider verification approvals, user management, service catalog CRUD, bookings, and platform stats).
+Admin-facing React web application for HomeServe (authentication, provider verification approvals, user management, service catalog CRUD, bookings, and platform stats).
 
 - Port: `5175`
+
+## Pages (current)
+
+- `/login` - Administrator sign-in (no public registration)
+- `/` - Protected Admin Portal (`ADMIN` role required) with sign-out and gateway health check
 
 ## Environment Variables
 

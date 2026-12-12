@@ -1,8 +1,14 @@
 # provider-web
 
-Provider-facing React web application for HomeServe (onboarding, offered services, job fulfilment, availability, earnings, and reviews).
+Provider-facing React web application for HomeServe (authentication, onboarding, offered services, job fulfilment, availability, earnings, and reviews).
 
 - Port: `5174`
+
+## Pages (current)
+
+- `/login` - Provider sign-in
+- `/register` - Provider self-registration (`PROVIDER` role)
+- `/` - Protected Provider Portal (`PROVIDER` role required) with sign-out and gateway health check
 
 ## Environment Variables
 

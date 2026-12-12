@@ -3,11 +3,13 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../lib/api';
+import * as catalogApi from '../lib/catalogApi';
 import { useAuthStore } from '../store/authStore';
 import { HomePage } from './HomePage';
 
 describe('HomePage', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     useAuthStore.setState({
       accessToken: 'token-123',
       refreshToken: 'refresh-123',
@@ -24,8 +26,26 @@ describe('HomePage', () => {
     });
   });
 
-  it('renders customer portal heading, user info, and gateway health', async () => {
+  it('renders customer portal heading, categories, user info, and gateway health', async () => {
     vi.spyOn(api, 'fetchGatewayHealth').mockResolvedValue({ status: 'UP' });
+    vi.spyOn(catalogApi, 'fetchPublicCategories').mockResolvedValue([
+      {
+        id: 'cat-1',
+        name: 'Electrician',
+        slug: 'electrician',
+        description: 'Wiring and fan repairs',
+        iconUrl: null,
+        active: true,
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ]);
+    vi.spyOn(catalogApi, 'fetchPublicServices').mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 6,
+      totalElements: 0,
+      totalPages: 0,
+    });
 
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -45,6 +65,7 @@ describe('HomePage', () => {
     expect(
       screen.getByText('Asha (asha@example.com) - CUSTOMER'),
     ).toBeInTheDocument();
+    expect(await screen.findByText('Electrician')).toBeInTheDocument();
     expect(await screen.findByText('Status: UP')).toBeInTheDocument();
   });
 });

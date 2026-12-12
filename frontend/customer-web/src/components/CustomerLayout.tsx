@@ -43,6 +43,9 @@ export function CustomerLayout({ children }: CustomerLayoutProps) {
               <Link to="/" className={navLinkClass('/')}>
                 Home
               </Link>
+              <Link to="/services" className={navLinkClass('/services')}>
+                Services
+              </Link>
               {user && (
                 <>
                   <Link to="/profile" className={navLinkClass('/profile')}>

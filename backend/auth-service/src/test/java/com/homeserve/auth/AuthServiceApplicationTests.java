@@ -59,8 +59,9 @@ class AuthServiceApplicationTests {
     }
 
     @Test
-    void otherEndpointsAreDenied() throws Exception {
+    void unauthenticatedRequestsAreRejected() throws Exception {
         mockMvc.perform(get("/api/test"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
     }
 }

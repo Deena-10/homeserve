@@ -31,3 +31,14 @@ management:
   endpoint:
     health:
       show-details: when_authorized
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: homeserve-auth
+    access-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
+    refresh-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
+  internal-api-key: ${INTERNAL_API_KEY}
+  seed-admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}

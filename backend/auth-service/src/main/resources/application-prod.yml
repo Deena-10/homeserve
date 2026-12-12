@@ -7,3 +7,11 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  internal-api-key: ${INTERNAL_API_KEY}
+  seed-admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}

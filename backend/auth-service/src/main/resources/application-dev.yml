@@ -3,3 +3,11 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-fake-jwt-secret-change-in-prod-32chars}
+  internal-api-key: ${INTERNAL_API_KEY:dev-only-fake-internal-api-key}
+  seed-admin:
+    email: ${ADMIN_EMAIL:admin@homeserve.local}
+    password: ${ADMIN_PASSWORD:AdminDev123!}

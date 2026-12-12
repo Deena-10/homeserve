@@ -25,6 +25,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-homeserve}
       POSTGRES_USER: ${POSTGRES_USER:-homeserve}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-15}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-7}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL must be set}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set}
       JAVA_TOOL_OPTIONS: -Xmx256m
     depends_on:
       postgres:
@@ -45,6 +51,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-homeserve}
       POSTGRES_USER: ${POSTGRES_USER:-homeserve}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
       JAVA_TOOL_OPTIONS: -Xmx256m
     depends_on:
       postgres:
@@ -65,6 +73,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-homeserve}
       POSTGRES_USER: ${POSTGRES_USER:-homeserve}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
       JAVA_TOOL_OPTIONS: -Xmx256m
     depends_on:
       postgres:
@@ -85,6 +95,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-homeserve}
       POSTGRES_USER: ${POSTGRES_USER:-homeserve}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
       JAVA_TOOL_OPTIONS: -Xmx256m
     depends_on:
       postgres:
@@ -107,6 +119,7 @@ services:
       CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:8083}
       BOOKING_SERVICE_URL: ${BOOKING_SERVICE_URL:-http://booking-service:8084}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:5174,http://localhost:5175}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JAVA_TOOL_OPTIONS: -Xmx256m
     depends_on:
       auth-service:

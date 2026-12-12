@@ -6,3 +6,7 @@ gateway:
     booking-url: ${BOOKING_SERVICE_URL}
   cors:
     allowed-origins: ${ALLOWED_ORIGINS}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}

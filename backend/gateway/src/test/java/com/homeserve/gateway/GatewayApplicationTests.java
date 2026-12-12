@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import java.net.URI;
@@ -70,6 +71,7 @@ class GatewayApplicationTests {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void internalPathIsNotRouted() {
         webTestClient.get()
                 .uri("/internal/anything")

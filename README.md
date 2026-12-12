@@ -87,10 +87,10 @@ homeserve/
 
 ## Current Status
 
-The repository is currently in **Phase 0 (Foundation)** on branch `restructure`.
+Phase 0 (Foundation) is complete on branch `restructure`.
 
-- Completed: backend service directory flattening and package/artifact standardization (`auth-service`, `user-service`, `booking-service`).
-- In progress: Java 21 alignment, Maven wrapper regeneration, service configuration and Flyway baselines, `gateway` and `catalog-service` skeletons, Docker Compose stack, frontend skeletons, and CI workflow.
+- Completed: backend skeletons (`gateway`, `auth-service`, `user-service`, `catalog-service`, `booking-service`) with Java 21, Flyway baselines, Testcontainers tests, health-only security, and Dockerfiles; Docker Compose local stack with PostgreSQL 17; three React + TypeScript frontend skeletons (`customer-web`, `provider-web`, `admin-web`); GitHub Actions CI workflow.
+- Next: Phase 1 authentication and JWT security across `auth-service`, `gateway`, backend services, and frontend portals.
 
 ## Local Development
 

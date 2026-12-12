@@ -51,6 +51,25 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `GET` | `/api/admin/auth/users` | `ADMIN` | `?role=&status=&q=&page=0&size=20` | `200 PageResponse<UserSummaryResponse>` |
 | `PATCH` | `/api/admin/auth/users/{id}/status` | `ADMIN` | `{ status: ACTIVE \| BLOCKED }` | `200 UserSummaryResponse` |
 
+## user-service (`8082`)
+
+### User Profile & Address Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/users/me` | authenticated | Lazily creates profile from JWT claims on first call | `200 UserProfileResponse` |
+| `PUT` | `/api/users/me` | authenticated | `{ name (2..120), phone (10-digit Indian mobile, optional), photoUrl (max 500, optional) }` | `200 UserProfileResponse` |
+| `GET` | `/api/users/me/addresses` | `CUSTOMER` | Ordered default-first, then `createdAt` | `200 List<AddressResponse>` |
+| `POST` | `/api/users/me/addresses` | `CUSTOMER` | `{ label, line1, line2?, city, state, pincode (6 digits), latitude?, longitude?, isDefault }` | `201 AddressResponse` |
+| `PUT` | `/api/users/me/addresses/{id}` | `CUSTOMER` (owner) | Same as `POST`; returns `404` if not owned by caller | `200 AddressResponse` |
+| `DELETE` | `/api/users/me/addresses/{id}` | `CUSTOMER` (owner) | Deletes owned address (`404` otherwise); promotes another if default | `204 No Content` |
+
+### Internal User Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/internal/addresses/{id}` | `INTERNAL_API_KEY` | `?userId=<uuid>`; returns `404` if address missing or owned by another user | `200 AddressResponse` |
+
 ### Common Infrastructure Endpoints (all four backend services)
 
 | Method | Path | Access | Response | Notes |
@@ -59,4 +78,4 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `GET` | `/v3/api-docs` | `dev` profile only | OpenAPI JSON | Denied in `prod` (`403`) |
 | `GET` | `/swagger-ui/index.html` | `dev` profile only | Swagger UI | Denied in `prod` (`403`) |
 | Any `/internal/**` | `/internal/**` | `INTERNAL_API_KEY` header only | Service-specific | Rejects JWT-only calls with `401` |
-| Any unimplemented route | `/**` | denied / `403` | `401` or `403` JSON error | `user-service`, `catalog-service`, `booking-service` deny until their modules open endpoints |
+| Any unimplemented route | `/**` | denied / `403` | `401` or `403` JSON error | `catalog-service`, `booking-service`, and Module 4+ routes deny until implemented |

@@ -1,12 +1,19 @@
 # user-service
 
-User and provider profile service for HomeServe. Owns customer profiles and addresses, provider profiles, offered services, verification documents, availability, and ratings.
+User and provider profile service for HomeServe. Owns customer profiles and addresses, and in later modules provider profiles, offered services, verification documents, availability, and ratings.
 
 - Port: `8082` (override with `PORT`)
 - Schema: `users`
 
 ## Endpoints (current)
 
+- `GET /api/users/me` - Lazily create or fetch own user profile (authenticated)
+- `PUT /api/users/me` - Update own name, phone, and photo URL (authenticated)
+- `GET /api/users/me/addresses` - List caller's saved addresses (`CUSTOMER`)
+- `POST /api/users/me/addresses` - Create address; first becomes default (`CUSTOMER`)
+- `PUT /api/users/me/addresses/{id}` - Update owned address or switch default (`CUSTOMER`)
+- `DELETE /api/users/me/addresses/{id}` - Delete owned address; promotes another if default (`CUSTOMER`)
+- `GET /internal/addresses/{id}?userId=<uuid>` - Internal address lookup for `booking-service` (`X-Internal-Api-Key`)
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)
 
@@ -20,7 +27,9 @@ User and provider profile service for HomeServe. Owns customer profiles and addr
 | `POSTGRES_PORT` | `5433` | PostgreSQL port |
 | `POSTGRES_DB` | `homeserve` | PostgreSQL database name |
 | `POSTGRES_USER` | `homeserve` | PostgreSQL username |
-| `POSTGRES_PASSWORD` | `change_me` | PostgreSQL password |
+| `POSTGRES_PASSWORD` | `change_me` (dev), required in `prod` | PostgreSQL password |
+| `JWT_SECRET` | dev default, required in `prod` | HS256 signing secret (min 32 bytes) |
+| `INTERNAL_API_KEY` | dev default, required in `prod` | Shared key for `/internal/**` |
 
 ## How to Run
 

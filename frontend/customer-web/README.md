@@ -8,7 +8,9 @@ Customer-facing React web application for HomeServe (authentication, service dis
 
 - `/login` - Customer sign-in
 - `/register` - Customer self-registration (`CUSTOMER` role)
-- `/` - Protected Customer Portal (`CUSTOMER` role required) with sign-out and gateway health check
+- `/` - Protected Customer Portal (`CUSTOMER` role required) with sign-out, quick links, and gateway health check
+- `/profile` - Customer profile view and edit (`CUSTOMER` role required)
+- `/addresses` - Customer saved addresses list, add, edit, set default, and delete (`CUSTOMER` role required)
 
 ## Environment Variables
 

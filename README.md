@@ -87,10 +87,10 @@ homeserve/
 
 ## Current Status
 
-Phase 0 (Foundation) is complete on branch `restructure`.
+Modules 0, 1, 2, and 3 are complete on branch `restructure`.
 
-- Completed: backend skeletons (`gateway`, `auth-service`, `user-service`, `catalog-service`, `booking-service`) with Java 21, Flyway baselines, Testcontainers tests, health-only security, and Dockerfiles; Docker Compose local stack with PostgreSQL 17; three React + TypeScript frontend skeletons (`customer-web`, `provider-web`, `admin-web`); GitHub Actions CI workflow.
-- Next: Phase 1 authentication and JWT security across `auth-service`, `gateway`, backend services, and frontend portals.
+- Completed: Phase 0 foundation; Module 1 authentication, HS256 JWT + refresh token rotation, gateway JWT validation/header relay, and frontend auth flows across `customer-web`, `provider-web`, and `admin-web`; Module 2 lazy user profile creation, customer addresses with single default management, and `customer-web` profile/address pages; Module 3 service catalog with 7 seeded categories, sample services, public search/detail in `customer-web`, and admin category/service CRUD in `admin-web`.
+- Next: Module 4 provider onboarding, document uploads, and admin verification.
 
 ## Local Development
 

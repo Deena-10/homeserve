@@ -70,6 +70,35 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 |---|---|---|---|---|
 | `GET` | `/internal/addresses/{id}` | `INTERNAL_API_KEY` | `?userId=<uuid>`; returns `404` if address missing or owned by another user | `200 AddressResponse` |
 
+## catalog-service (`8083`)
+
+### Public Catalog Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/catalog/categories` | public | Active categories ordered by name | `200 List<CategoryResponse>` |
+| `GET` | `/api/catalog/services` | public | `?categoryId=&q=&page=0&size=20` (active services under active categories only) | `200 PageResponse<ServiceResponse>` |
+| `GET` | `/api/catalog/services/{id}` | public | Returns `404` if service or parent category is inactive | `200 ServiceResponse` |
+
+### Admin Catalog Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/admin/catalog/categories` | `ADMIN` | All categories (active and inactive) | `200 List<CategoryResponse>` |
+| `POST` | `/api/admin/catalog/categories` | `ADMIN` | `{ name (2..100), description?, iconUrl?, active? }` (generates unique slug) | `201 CategoryResponse` |
+| `PUT` | `/api/admin/catalog/categories/{id}` | `ADMIN` | `{ name (2..100), description?, iconUrl?, active? }` | `200 CategoryResponse` |
+| `DELETE` | `/api/admin/catalog/categories/{id}` | `ADMIN` | Soft-deactivates (`active = false`, no hard delete) | `204 No Content` |
+| `GET` | `/api/admin/catalog/services` | `ADMIN` | `?categoryId=&q=&active=&page=0&size=20` | `200 PageResponse<ServiceResponse>` |
+| `POST` | `/api/admin/catalog/services` | `ADMIN` | `{ categoryId, name, description?, pricingType, basePrice >= 0, unit?, durationMinutes?, active? }` | `201 ServiceResponse` |
+| `PUT` | `/api/admin/catalog/services/{id}` | `ADMIN` | Same as `POST` | `200 ServiceResponse` |
+| `DELETE` | `/api/admin/catalog/services/{id}` | `ADMIN` | Soft-deactivates (`active = false`, no hard delete) | `204 No Content` |
+
+### Internal Catalog Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/internal/services/{id}` | `INTERNAL_API_KEY` | Service lookup for `booking-service` and `user-service` | `200 ServiceResponse` |
+
 ### Common Infrastructure Endpoints (all four backend services)
 
 | Method | Path | Access | Response | Notes |
@@ -78,4 +107,4 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `GET` | `/v3/api-docs` | `dev` profile only | OpenAPI JSON | Denied in `prod` (`403`) |
 | `GET` | `/swagger-ui/index.html` | `dev` profile only | Swagger UI | Denied in `prod` (`403`) |
 | Any `/internal/**` | `/internal/**` | `INTERNAL_API_KEY` header only | Service-specific | Rejects JWT-only calls with `401` |
-| Any unimplemented route | `/**` | denied / `403` | `401` or `403` JSON error | `catalog-service`, `booking-service`, and Module 4+ routes deny until implemented |
+| Any unimplemented route | `/**` | denied / `403` | `401` or `403` JSON error | `booking-service` and Module 4+ routes deny until implemented |

@@ -7,7 +7,9 @@ Admin-facing React web application for HomeServe (authentication, provider verif
 ## Pages (current)
 
 - `/login` - Administrator sign-in (no public registration)
-- `/` - Protected Admin Portal (`ADMIN` role required) with sign-out and gateway health check
+- `/` - Protected Admin Portal (`ADMIN` role required) with sign-out, quick links, and gateway health check
+- `/catalog/categories` - Create, edit, activate, and deactivate service categories (`ADMIN` role required)
+- `/catalog/services` - Search, filter, create, edit, activate, and deactivate services (`ADMIN` role required)
 
 ## Environment Variables
 

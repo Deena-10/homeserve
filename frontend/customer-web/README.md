@@ -6,9 +6,11 @@ Customer-facing React web application for HomeServe (authentication, service dis
 
 ## Pages (current)
 
+- `/` - Public home with active service categories, search bar, featured services, and gateway health check
+- `/services` - Public service list with category filter, keyword search, and pagination
+- `/services/:id` - Public service detail page
 - `/login` - Customer sign-in
 - `/register` - Customer self-registration (`CUSTOMER` role)
-- `/` - Protected Customer Portal (`CUSTOMER` role required) with sign-out, quick links, and gateway health check
 - `/profile` - Customer profile view and edit (`CUSTOMER` role required)
 - `/addresses` - Customer saved addresses list, add, edit, set default, and delete (`CUSTOMER` role required)
 

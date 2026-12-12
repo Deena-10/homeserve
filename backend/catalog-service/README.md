@@ -7,6 +7,12 @@ Service catalog microservice for HomeServe. Owns service categories and service 
 
 ## Endpoints (current)
 
+- `GET /api/catalog/categories` - List active categories (public)
+- `GET /api/catalog/services?categoryId=&q=&page=0&size=20` - Search active services under active categories (public)
+- `GET /api/catalog/services/{id}` - Service detail if active (public)
+- `GET/POST/PUT/DELETE /api/admin/catalog/categories` - Manage categories and soft-deactivate via `active=false` (`ADMIN`)
+- `GET/POST/PUT/DELETE /api/admin/catalog/services` - Manage services and soft-deactivate via `active=false` (`ADMIN`)
+- `GET /internal/services/{id}` - Internal service lookup (`X-Internal-Api-Key`)
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)
 
@@ -21,6 +27,8 @@ Service catalog microservice for HomeServe. Owns service categories and service 
 | `POSTGRES_DB` | `homeserve` | PostgreSQL database name |
 | `POSTGRES_USER` | `homeserve` | PostgreSQL username |
 | `POSTGRES_PASSWORD` | `change_me` (no default in `prod`) | PostgreSQL password |
+| `JWT_SECRET` | dev default, required in `prod` | HS256 signing secret (min 32 bytes) |
+| `INTERNAL_API_KEY` | dev default, required in `prod` | Shared key for `/internal/**` |
 
 ## How to Run
 

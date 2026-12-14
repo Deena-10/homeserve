@@ -1,6 +1,6 @@
 # user-service
 
-User and provider profile service for HomeServe. Owns customer profiles and addresses, and in later modules provider profiles, offered services, verification documents, availability, and ratings.
+User and provider profile service for HomeServe. Owns customer profiles, addresses, provider onboarding profiles, offered services, S3 verification documents, weekly availability, and verification reviews.
 
 - Port: `8082` (override with `PORT`)
 - Schema: `users`
@@ -13,7 +13,15 @@ User and provider profile service for HomeServe. Owns customer profiles and addr
 - `POST /api/users/me/addresses` - Create address; first becomes default (`CUSTOMER`)
 - `PUT /api/users/me/addresses/{id}` - Update owned address or switch default (`CUSTOMER`)
 - `DELETE /api/users/me/addresses/{id}` - Delete owned address; promotes another if default (`CUSTOMER`)
+- `GET /api/provider/profile`, `POST /api/provider/profile`, `PUT /api/provider/profile` - Provider onboarding profile (`PROVIDER`)
+- `PUT /api/provider/services` - Replace offered services after validating against `catalog-service` (`PROVIDER`)
+- `POST /api/provider/documents`, `GET /api/provider/documents`, `GET /api/provider/documents/{docId}/file` - Upload (PDF/JPEG/PNG, max 5 MB), list, and stream own verification documents (`PROVIDER`)
+- `PUT /api/provider/availability` - Replace weekly availability slots (`PROVIDER`)
+- `PATCH /api/provider/online` - Toggle online flag once `APPROVED` (`PROVIDER`)
+- `GET /api/admin/providers`, `GET /api/admin/providers/{id}`, `GET /api/admin/providers/{id}/documents/{docId}/file`, `PATCH /api/admin/providers/{id}/verification` - Admin provider review, document streaming, and verification decision (`ADMIN`)
+- `GET /api/providers`, `GET /api/providers/{id}` - Public search and detail for `APPROVED` providers only
 - `GET /internal/addresses/{id}?userId=<uuid>` - Internal address lookup for `booking-service` (`X-Internal-Api-Key`)
+- `GET /internal/providers/{id}` - Internal provider summary lookup (`X-Internal-Api-Key`)
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)
 
@@ -30,6 +38,15 @@ User and provider profile service for HomeServe. Owns customer profiles and addr
 | `POSTGRES_PASSWORD` | `change_me` (dev), required in `prod` | PostgreSQL password |
 | `JWT_SECRET` | dev default, required in `prod` | HS256 signing secret (min 32 bytes) |
 | `INTERNAL_API_KEY` | dev default, required in `prod` | Shared key for `/internal/**` |
+| `CATALOG_SERVICE_URL` | `http://localhost:8083` (dev), required in `prod` | Base URL for `catalog-service` internal lookups |
+| `STORAGE_PROVIDER` | `s3` | Document storage backend (`s3` or `in-memory`) |
+| `STORAGE_ENDPOINT` | `http://localhost:9000` (dev), required in `prod` | S3-compatible endpoint (RustFS in Docker Compose) |
+| `STORAGE_BUCKET` | `homeserve-uploads` (dev), required in `prod` | Private bucket for provider documents |
+| `STORAGE_ACCESS_KEY` | dev default, required in `prod` | S3 access key |
+| `STORAGE_SECRET_KEY` | dev default, required in `prod` | S3 secret key |
+| `STORAGE_REGION` | `us-east-1` | S3 region |
+| `PROVIDER_MAX_DOCUMENTS` | `10` | Maximum uploaded documents per provider |
+| `PROVIDER_MAX_FILE_BYTES` | `5242880` | Maximum document file size in bytes (5 MB) |
 
 ## How to Run
 

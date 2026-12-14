@@ -69,6 +69,37 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | Method | Path | Access | Request / Params | Response |
 |---|---|---|---|---|
 | `GET` | `/internal/addresses/{id}` | `INTERNAL_API_KEY` | `?userId=<uuid>`; returns `404` if address missing or owned by another user | `200 AddressResponse` |
+| `GET` | `/internal/providers/{id}` | `INTERNAL_API_KEY` | Provider lookup by profile ID | `200 InternalProviderResponse` |
+
+### Provider Onboarding Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/provider/profile` | `PROVIDER` | Fetch own provider profile (`404` before onboarding starts) | `200 ProviderProfileResponse` |
+| `POST` | `/api/provider/profile` | `PROVIDER` | `{ displayName, bio?, experienceYears, city, serviceRadiusKm, latitude?, longitude? }` | `201 ProviderProfileResponse` (`409` if already created) |
+| `PUT` | `/api/provider/profile` | `PROVIDER` | Same as `POST` | `200 ProviderProfileResponse` |
+| `PUT` | `/api/provider/services` | `PROVIDER` | `{ items: [{ serviceId, customPrice? }] }` (verified active via `catalog-service`) | `200 List<ProviderServiceDto>` |
+| `POST` | `/api/provider/documents` | `PROVIDER` | `multipart/form-data`: `docType` (`ID_PROOF` \| `ADDRESS_PROOF` \| `CERTIFICATE` \| `PHOTO`), `file` (PDF/JPEG/PNG by magic bytes, max 5 MB, max 10 docs) | `201 ProviderDocumentDto` |
+| `GET` | `/api/provider/documents` | `PROVIDER` | List own uploaded documents | `200 List<ProviderDocumentDto>` |
+| `GET` | `/api/provider/documents/{docId}/file` | `PROVIDER` (owner) | Streams document bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
+| `PUT` | `/api/provider/availability` | `PROVIDER` | `{ slots: [{ dayOfWeek (1..7), startTime, endTime }] }` | `200 List<ProviderAvailabilitySlotDto>` |
+| `PATCH` | `/api/provider/online` | `PROVIDER` | `{ online }` (`422` until `verificationStatus == APPROVED`) | `200 ProviderProfileResponse` |
+
+### Admin Provider Verification Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/admin/providers` | `ADMIN` | `?status=&page=0&size=20` | `200 PageResponse<AdminProviderSummaryResponse>` |
+| `GET` | `/api/admin/providers/{id}` | `ADMIN` | Full onboarding detail including services, documents, availability | `200 AdminProviderDetailResponse` |
+| `GET` | `/api/admin/providers/{id}/documents/{docId}/file` | `ADMIN` | Streams provider document bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
+| `PATCH` | `/api/admin/providers/{id}/verification` | `ADMIN` | `{ status (APPROVED \| REJECTED \| SUSPENDED), remarks? }`; `APPROVED` requires complete profile and `ID_PROOF` document | `200 AdminProviderDetailResponse` |
+
+### Public Provider Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/providers` | public | `?serviceId=&city=&minRating=&page=0&size=20` (`APPROVED` only; omits coordinates, `userId`, documents) | `200 PageResponse<PublicProviderSummaryResponse>` |
+| `GET` | `/api/providers/{id}` | public | `APPROVED` only (`404` otherwise; safe public fields, services, availability) | `200 PublicProviderDetailResponse` |
 
 ## catalog-service (`8083`)
 

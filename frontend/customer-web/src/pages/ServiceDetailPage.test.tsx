@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as catalogApi from '../lib/catalogApi';
+import * as providerApi from '../lib/providerApi';
 import { ServiceDetailPage } from './ServiceDetailPage';
 
 describe('ServiceDetailPage', () => {
@@ -10,7 +11,7 @@ describe('ServiceDetailPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('displays service detail metadata', async () => {
+  it('displays service detail metadata and approved providers', async () => {
     vi.spyOn(catalogApi, 'fetchPublicService').mockResolvedValue({
       id: 'svc-1',
       categoryId: 'cat-1',
@@ -24,6 +25,27 @@ describe('ServiceDetailPage', () => {
       durationMinutes: 60,
       active: true,
       createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    vi.spyOn(providerApi, 'fetchApprovedProviders').mockResolvedValue({
+      content: [
+        {
+          id: 'prov-1',
+          displayName: 'CoolAir Experts',
+          bio: 'AC repair specialist',
+          experienceYears: 7,
+          city: 'Chennai',
+          serviceRadiusKm: 12,
+          ratingAvg: 4.8,
+          ratingCount: 15,
+          online: true,
+          services: [{ serviceId: 'svc-1', customPrice: 549 }],
+        },
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
     });
 
     const queryClient = new QueryClient({
@@ -48,5 +70,9 @@ describe('ServiceDetailPage', () => {
     expect(screen.getByText('AC Repair')).toBeInTheDocument();
     expect(screen.getByText('INR 599.00 / per unit')).toBeInTheDocument();
     expect(screen.getByText('60 minutes')).toBeInTheDocument();
+
+    expect(await screen.findByText('CoolAir Experts')).toBeInTheDocument();
+    expect(screen.getByText('Online')).toBeInTheDocument();
+    expect(screen.getByText('Provider rate: INR 549.00')).toBeInTheDocument();
   });
 });

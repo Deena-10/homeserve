@@ -1,0 +1,110 @@
+package com.homeserve.user.service;
+
+import com.homeserve.user.dto.VerifyProviderRequest;
+import com.homeserve.user.entity.DocumentStatus;
+import com.homeserve.user.entity.DocumentType;
+import com.homeserve.user.entity.ProviderDocument;
+import com.homeserve.user.entity.ProviderProfile;
+import com.homeserve.user.entity.ProviderService;
+import com.homeserve.user.entity.VerificationStatus;
+import com.homeserve.user.exception.ApiException;
+import com.homeserve.user.repository.ProviderAvailabilityRepository;
+import com.homeserve.user.repository.ProviderDocumentRepository;
+import com.homeserve.user.repository.ProviderProfileRepository;
+import com.homeserve.user.repository.ProviderServiceRepository;
+import com.homeserve.user.storage.DocumentStorage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AdminProviderServiceTest {
+
+    @Mock
+    private ProviderProfileRepository providerProfileRepository;
+
+    @Mock
+    private ProviderServiceRepository providerServiceRepository;
+
+    @Mock
+    private ProviderDocumentRepository providerDocumentRepository;
+
+    @Mock
+    private ProviderAvailabilityRepository providerAvailabilityRepository;
+
+    @Mock
+    private DocumentStorage documentStorage;
+
+    @InjectMocks
+    private AdminProviderService adminProviderService;
+
+    @Test
+    void rejectsApprovalWhenIdProofOrServicesMissing() {
+        ProviderProfile profile = new ProviderProfile(
+                UUID.randomUUID(), "Ravi", "Experienced electrician", 5, "Chennai", 15, null, null);
+        when(providerProfileRepository.findById(profile.getId())).thenReturn(Optional.of(profile));
+        when(providerServiceRepository.findByProviderId(profile.getId()))
+                .thenReturn(List.of(new ProviderService(profile.getId(), UUID.randomUUID(), null)));
+        when(providerDocumentRepository.existsByProviderIdAndDocType(profile.getId(), DocumentType.ID_PROOF))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> adminProviderService.verifyProvider(
+                profile.getId(), UUID.randomUUID(), new VerifyProviderRequest(VerificationStatus.APPROVED, "OK")))
+                .isInstanceOf(ApiException.class)
+                .extracting(ex -> ((ApiException) ex).getStatus())
+                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    @Test
+    void approvesCompleteProviderAndRecordsReviewer() {
+        UUID reviewerId = UUID.randomUUID();
+        ProviderProfile profile = new ProviderProfile(
+                UUID.randomUUID(), "Ravi", "Experienced electrician", 5, "Chennai", 15, null, null);
+        ProviderDocument doc = new ProviderDocument(
+                UUID.randomUUID(), profile.getId(), DocumentType.ID_PROOF, "k1", "id.pdf", "application/pdf", 128);
+
+        when(providerProfileRepository.findById(profile.getId())).thenReturn(Optional.of(profile));
+        when(providerServiceRepository.findByProviderId(profile.getId()))
+                .thenReturn(List.of(new ProviderService(profile.getId(), UUID.randomUUID(), null)));
+        when(providerDocumentRepository.existsByProviderIdAndDocType(profile.getId(), DocumentType.ID_PROOF))
+                .thenReturn(true);
+        when(providerProfileRepository.saveAndFlush(any(ProviderProfile.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(providerDocumentRepository.findByProviderIdOrderByCreatedAtDesc(profile.getId()))
+                .thenReturn(List.of(doc));
+        when(providerAvailabilityRepository.findByProviderIdOrderByDayOfWeekAsc(profile.getId()))
+                .thenReturn(List.of());
+
+        var result = adminProviderService.verifyProvider(
+                profile.getId(), reviewerId, new VerifyProviderRequest(VerificationStatus.APPROVED, "Verified"));
+
+        assertThat(result.verificationStatus()).isEqualTo(VerificationStatus.APPROVED);
+        assertThat(result.reviewedBy()).isEqualTo(reviewerId);
+        assertThat(doc.getStatus()).isEqualTo(DocumentStatus.APPROVED);
+        assertThat(doc.getReviewedBy()).isEqualTo(reviewerId);
+    }
+
+    @Test
+    void rejectsRejectionWithoutRemarks() {
+        ProviderProfile profile = new ProviderProfile(
+                UUID.randomUUID(), "Ravi", "Bio", 3, "Chennai", 10, null, null);
+        when(providerProfileRepository.findById(profile.getId())).thenReturn(Optional.of(profile));
+
+        assertThatThrownBy(() -> adminProviderService.verifyProvider(
+                profile.getId(), UUID.randomUUID(), new VerifyProviderRequest(VerificationStatus.REJECTED, " ")))
+                .isInstanceOf(ApiException.class)
+                .extracting(ex -> ((ApiException) ex).getErrorCode())
+                .isEqualTo("REMARKS_REQUIRED");
+    }
+}

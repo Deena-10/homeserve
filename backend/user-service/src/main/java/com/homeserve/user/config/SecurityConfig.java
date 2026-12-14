@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -68,7 +69,10 @@ public class SecurityConfig {
                     if (swaggerEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
+                    auth.requestMatchers(HttpMethod.GET, "/api/providers/**").permitAll();
                     auth.requestMatchers("/api/users/**").authenticated();
+                    auth.requestMatchers("/api/provider/**").hasRole("PROVIDER");
+                    auth.requestMatchers("/api/admin/providers/**").hasRole("ADMIN");
                     auth.anyRequest().denyAll();
                 })
                 .oauth2ResourceServer(oauth2 -> oauth2

@@ -1,0 +1,39 @@
+package com.homeserve.user.service;
+
+import com.homeserve.user.dto.InternalProviderResponse;
+import com.homeserve.user.entity.ProviderProfile;
+import com.homeserve.user.entity.ProviderService;
+import com.homeserve.user.exception.ResourceNotFoundException;
+import com.homeserve.user.repository.ProviderProfileRepository;
+import com.homeserve.user.repository.ProviderServiceRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class InternalProviderService {
+
+    private final ProviderProfileRepository providerProfileRepository;
+    private final ProviderServiceRepository providerServiceRepository;
+
+    @Transactional(readOnly = true)
+    public InternalProviderResponse getProvider(UUID id) {
+        ProviderProfile profile = providerProfileRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Provider not found"));
+        List<UUID> offeredServiceIds = providerServiceRepository.findByProviderId(id).stream()
+                .map(ProviderService::getServiceId)
+                .toList();
+        return new InternalProviderResponse(
+                profile.getId(),
+                profile.getUserId(),
+                profile.getDisplayName(),
+                profile.getCity(),
+                profile.getVerificationStatus(),
+                profile.isOnline(),
+                offeredServiceIds);
+    }
+}

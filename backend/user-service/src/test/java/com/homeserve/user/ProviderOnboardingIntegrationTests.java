@@ -1,0 +1,313 @@
+package com.homeserve.user;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.homeserve.user.client.CatalogClient;
+import com.homeserve.user.exception.ApiException;
+import com.homeserve.user.storage.InMemoryDocumentStorage;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = "app.storage.provider=memory")
+@AutoConfigureMockMvc
+@Testcontainers
+class ProviderOnboardingIntegrationTests {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private InMemoryDocumentStorage inMemoryDocumentStorage;
+
+    @MockitoBean
+    private CatalogClient catalogClient;
+
+    @Value("${app.jwt.secret}")
+    private String jwtSecret;
+
+    @Value("${app.internal-api-key}")
+    private String internalApiKey;
+
+    @BeforeEach
+    void clearStorage() {
+        inMemoryDocumentStorage.clear();
+    }
+
+    private String issueToken(UUID userId, String role, String name, String email) throws Exception {
+        Instant now = Instant.now();
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer("homeserve-auth")
+                .subject(userId.toString())
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plusSeconds(300)))
+                .claim("role", role)
+                .claim("name", name)
+                .claim("email", email)
+                .build();
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+        jwt.sign(new MACSigner(jwtSecret.getBytes(StandardCharsets.UTF_8)));
+        return jwt.serialize();
+    }
+
+    @Test
+    void fullProviderOnboardingApprovalAndPublicFilteringFlow() throws Exception {
+        UUID providerUserA = UUID.randomUUID();
+        UUID providerUserB = UUID.randomUUID();
+        UUID adminUserId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        UUID invalidServiceId = UUID.randomUUID();
+
+        String providerTokenA = issueToken(providerUserA, "PROVIDER", "Ravi Kumar", "ravi@example.com");
+        String providerTokenB = issueToken(providerUserB, "PROVIDER", "Sita Devi", "sita@example.com");
+        String customerToken = issueToken(UUID.randomUUID(), "CUSTOMER", "Anu", "anu@example.com");
+        String adminToken = issueToken(adminUserId, "ADMIN", "Admin", "admin@homeserve.local");
+
+        when(catalogClient.getRequiredActiveService(serviceId))
+                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "Fan Repair", true));
+        when(catalogClient.getRequiredActiveService(invalidServiceId))
+                .thenThrow(new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SERVICE", "Service not found"));
+
+        // Role enforcement
+        mockMvc.perform(get("/api/provider/profile")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/providers")
+                        .header("Authorization", "Bearer " + providerTokenA))
+                .andExpect(status().isForbidden());
+
+        // Provider A creates profile
+        MvcResult createdRes = mockMvc.perform(post("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Ravi Electricals",
+                                  "bio": "Certified residential electrician",
+                                  "experienceYears": 6,
+                                  "city": "Chennai",
+                                  "serviceRadiusKm": 15,
+                                  "latitude": 13.0827,
+                                  "longitude": 80.2707
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.verificationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.online").value(false))
+                .andReturn();
+        String providerIdA = objectMapper.readTree(createdRes.getResponse().getContentAsString()).get("id").asText();
+
+        // Pending provider is hidden from public endpoints
+        mockMvc.perform(get("/api/providers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/providers/" + providerIdA))
+                .andExpect(status().isNotFound());
+
+        // Pending provider cannot go online
+        mockMvc.perform(patch("/api/provider/online")
+                        .header("Authorization", "Bearer " + providerTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"online\": true}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("PROVIDER_NOT_APPROVED"));
+
+        // Invalid service ID rejected via catalog client
+        mockMvc.perform(put("/api/provider/services")
+                        .header("Authorization", "Bearer " + providerTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [{ "serviceId": "%s", "customPrice": 350 }]
+                                }
+                                """.formatted(invalidServiceId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_SERVICE"));
+
+        // Valid service saved
+        mockMvc.perform(put("/api/provider/services")
+                        .header("Authorization", "Bearer " + providerTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [{ "serviceId": "%s", "customPrice": 350.00 }]
+                                }
+                                """.formatted(serviceId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].serviceId").value(serviceId.toString()));
+
+        // Availability saved
+        mockMvc.perform(put("/api/provider/availability")
+                        .header("Authorization", "Bearer " + providerTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "slots": [
+                                    { "dayOfWeek": 1, "startTime": "09:00:00", "endTime": "18:00:00" }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].dayOfWeek").value(1));
+
+        // Admin cannot approve before ID_PROOF is uploaded
+        mockMvc.perform(patch("/api/admin/providers/" + providerIdA + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": \"Looks good\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("PROFILE_INCOMPLETE"));
+
+        // Spoofed PDF magic bytes rejected
+        MockMultipartFile spoofedPdf = new MockMultipartFile(
+                "file", "id.pdf", "application/pdf", "not-a-real-pdf".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(multipart("/api/provider/documents")
+                        .file(spoofedPdf)
+                        .param("docType", "ID_PROOF")
+                        .header("Authorization", "Bearer " + providerTokenA))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_FILE_TYPE"));
+
+        // Valid PDF uploaded
+        byte[] validPdfBytes = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
+        MockMultipartFile validPdf = new MockMultipartFile(
+                "file", "../../aadhaar card.pdf", "application/octet-stream", validPdfBytes);
+        MvcResult uploadRes = mockMvc.perform(multipart("/api/provider/documents")
+                        .file(validPdf)
+                        .param("docType", "ID_PROOF")
+                        .header("Authorization", "Bearer " + providerTokenA))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.docType").value("ID_PROOF"))
+                .andExpect(jsonPath("$.originalName").value("aadhaar_card.pdf"))
+                .andExpect(jsonPath("$.contentType").value("application/pdf"))
+                .andExpect(jsonPath("$.objectKey").doesNotExist())
+                .andReturn();
+        String docId = objectMapper.readTree(uploadRes.getResponse().getContentAsString()).get("id").asText();
+
+        // Provider B cannot download Provider A's document
+        mockMvc.perform(post("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerTokenB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Sita Plumbing",
+                                  "bio": "Plumber",
+                                  "experienceYears": 4,
+                                  "city": "Madurai",
+                                  "serviceRadiusKm": 10
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/provider/documents/" + docId + "/file")
+                        .header("Authorization", "Bearer " + providerTokenB))
+                .andExpect(status().isNotFound());
+
+        // Provider A and Admin can download document with security headers
+        mockMvc.perform(get("/api/provider/documents/" + docId + "/file")
+                        .header("Authorization", "Bearer " + providerTokenA))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment")))
+                .andExpect(content().bytes(validPdfBytes));
+
+        mockMvc.perform(get("/api/admin/providers/" + providerIdA + "/documents/" + docId + "/file")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().bytes(validPdfBytes));
+
+        // Admin approves provider A -> records reviewerId and unlocks online + public visibility
+        mockMvc.perform(patch("/api/admin/providers/" + providerIdA + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": \"KYC verified\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.reviewedBy").value(adminUserId.toString()));
+
+        mockMvc.perform(patch("/api/provider/online")
+                        .header("Authorization", "Bearer " + providerTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"online\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.online").value(true));
+
+        // Public search returns only approved provider A and omits sensitive fields
+        MvcResult publicList = mockMvc.perform(get("/api/providers")
+                        .param("serviceId", serviceId.toString())
+                        .param("city", "chennai"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].displayName").value("Ravi Electricals"))
+                .andReturn();
+        JsonNode publicItem = objectMapper.readTree(publicList.getResponse().getContentAsString()).get("content").get(0);
+        assertThat(publicItem.has("latitude")).isFalse();
+        assertThat(publicItem.has("longitude")).isFalse();
+        assertThat(publicItem.has("userId")).isFalse();
+        assertThat(publicItem.has("documents")).isFalse();
+
+        MvcResult publicDetail = mockMvc.perform(get("/api/providers/" + providerIdA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availability[0].dayOfWeek").value(1))
+                .andReturn();
+        JsonNode detailJson = objectMapper.readTree(publicDetail.getResponse().getContentAsString());
+        assertThat(detailJson.has("latitude")).isFalse();
+        assertThat(detailJson.has("longitude")).isFalse();
+        assertThat(detailJson.has("userId")).isFalse();
+        assertThat(detailJson.has("documents")).isFalse();
+
+        // Internal provider lookup requires INTERNAL_API_KEY
+        mockMvc.perform(get("/internal/providers/" + providerIdA)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/internal/providers/" + providerIdA)
+                        .header("X-Internal-Api-Key", internalApiKey))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.offeredServiceIds[0]").value(serviceId.toString()));
+    }
+}

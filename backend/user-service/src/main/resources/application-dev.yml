@@ -8,3 +8,10 @@ app:
   jwt:
     secret: ${JWT_SECRET:dev-only-fake-jwt-secret-change-in-prod-32chars}
   internal-api-key: ${INTERNAL_API_KEY:dev-only-fake-internal-api-key}
+  catalog:
+    base-url: ${CATALOG_SERVICE_URL:http://localhost:8083}
+  storage:
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+    bucket: ${STORAGE_BUCKET:homeserve-uploads}
+    access-key: ${STORAGE_ACCESS_KEY:dev-only-storage-key}
+    secret-key: ${STORAGE_SECRET_KEY:dev-only-storage-secret}

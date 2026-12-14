@@ -1,0 +1,73 @@
+import { useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { logoutSession } from '../lib/authApi';
+import { useAuthStore } from '../store/authStore';
+
+interface ProviderLayoutProps {
+  children: ReactNode;
+}
+
+export function ProviderLayout({ children }: ProviderLayoutProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, refreshToken, clearSession } = useAuthStore();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleLogout = async () => {
+    setSigningOut(true);
+    try {
+      await logoutSession(refreshToken);
+    } catch {
+      // Clear local session even if token revocation fails
+    } finally {
+      clearSession();
+      setSigningOut(false);
+      navigate('/login', { replace: true });
+    }
+  };
+
+  const navLinkClass = (path: string) =>
+    location.pathname === path
+      ? 'rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white'
+      : 'rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100';
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-4">
+            <Link to="/" className="text-sm font-bold text-slate-900">
+              HomeServe Provider
+            </Link>
+            <nav className="flex items-center gap-1" aria-label="Provider">
+              <Link to="/" className={navLinkClass('/')}>
+                Dashboard
+              </Link>
+              <Link to="/onboarding" className={navLinkClass('/onboarding')}>
+                Onboarding
+              </Link>
+            </nav>
+          </div>
+          <div className="flex items-center gap-3">
+            {user && (
+              <span className="hidden text-xs text-slate-600 sm:inline">
+                {user.name}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => {
+                void handleLogout();
+              }}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            >
+              {signingOut ? 'Signing out...' : 'Sign out'}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+    </div>
+  );
+}

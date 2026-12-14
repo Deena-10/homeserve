@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 const queryClient = new QueryClient();
@@ -19,6 +20,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="PROVIDER">
                 <HomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/onboarding"
+            element={
+              <ProtectedRoute allowedRole="PROVIDER">
+                <OnboardingPage />
               </ProtectedRoute>
             }
           />

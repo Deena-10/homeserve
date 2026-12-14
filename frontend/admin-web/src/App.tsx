@@ -4,6 +4,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { ProvidersPage } from './pages/ProvidersPage';
 import { ServicesPage } from './pages/ServicesPage';
 
 const queryClient = new QueryClient();
@@ -35,6 +36,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="ADMIN">
                 <ServicesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/providers"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <ProvidersPage />
               </ProtectedRoute>
             }
           />

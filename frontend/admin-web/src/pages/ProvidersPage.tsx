@@ -1,0 +1,363 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AdminLayout } from '../components/AdminLayout';
+import { extractApiErrorMessage } from '../lib/authApi';
+import {
+  downloadAdminProviderDocument,
+  fetchAdminProviderDetail,
+  fetchAdminProviders,
+  verifyAdminProvider,
+} from '../lib/providerApi';
+import type {
+  VerificationStatus,
+  VerifyProviderPayload,
+} from '../types/provider';
+
+export function ProvidersPage() {
+  const queryClient = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState<'ALL' | VerificationStatus>(
+    'PENDING',
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [remarks, setRemarks] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  const {
+    data: providersPage,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['admin-providers', statusFilter],
+    queryFn: () =>
+      fetchAdminProviders(
+        statusFilter === 'ALL' ? undefined : statusFilter,
+        0,
+        20,
+      ),
+  });
+
+  const {
+    data: detail,
+    isLoading: detailLoading,
+    isError: detailError,
+  } = useQuery({
+    queryKey: ['admin-provider-detail', selectedId],
+    queryFn: () => fetchAdminProviderDetail(selectedId ?? ''),
+    enabled: Boolean(selectedId),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: VerifyProviderPayload;
+    }) => verifyAdminProvider(id, payload),
+    onSuccess: async (updated) => {
+      setActionError(null);
+      setActionSuccess(
+        `Provider ${updated.displayName} updated to ${updated.verificationStatus}.`,
+      );
+      setRemarks('');
+      await queryClient.invalidateQueries({ queryKey: ['admin-providers'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['admin-provider-detail', updated.id],
+      });
+    },
+    onError: (err) => {
+      setActionSuccess(null);
+      setActionError(
+        extractApiErrorMessage(err, 'Unable to update verification status'),
+      );
+    },
+  });
+
+  const handleDecision = (status: VerifyProviderPayload['status']) => {
+    if (!detail) {
+      return;
+    }
+    setActionError(null);
+    setActionSuccess(null);
+    verifyMutation.mutate({
+      id: detail.id,
+      payload: {
+        status,
+        remarks: remarks.trim() === '' ? null : remarks.trim(),
+      },
+    });
+  };
+
+  return (
+    <AdminLayout>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">
+              Provider Approvals
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Review provider profiles and verification documents, then approve
+              or reject applications.
+            </p>
+          </div>
+          <select
+            aria-label="Filter by verification status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as 'ALL' | VerificationStatus);
+              setSelectedId(null);
+            }}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="PENDING">Pending</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="ALL">All statuses</option>
+          </select>
+        </div>
+
+        {actionSuccess && (
+          <p
+            role="status"
+            className="rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
+          >
+            {actionSuccess}
+          </p>
+        )}
+
+        {actionError && (
+          <p
+            role="alert"
+            className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700"
+          >
+            {actionError}
+          </p>
+        )}
+
+        {isLoading && (
+          <p className="text-sm text-slate-600">Loading providers...</p>
+        )}
+
+        {isError && (
+          <div className="rounded-md border border-red-200 bg-red-50 p-4">
+            <p className="text-sm text-red-700">Unable to load providers.</p>
+            <button
+              type="button"
+              onClick={() => {
+                void refetch();
+              }}
+              className="mt-2 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {providersPage && providersPage.content.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+            <p className="text-sm text-slate-600">
+              No providers match this status filter.
+            </p>
+          </div>
+        )}
+
+        {providersPage && providersPage.content.length > 0 && (
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Provider</th>
+                  <th className="px-4 py-3 font-semibold">City</th>
+                  <th className="px-4 py-3 font-semibold">Experience</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {providersPage.content.map((provider) => (
+                  <tr key={provider.id}>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {provider.displayName}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {provider.city}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {provider.experienceYears} yrs
+                    </td>
+                    <td className="px-4 py-3 text-xs font-medium text-slate-700">
+                      {provider.verificationStatus}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(provider.id);
+                          setActionError(null);
+                          setActionSuccess(null);
+                        }}
+                        className="rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {selectedId && (
+          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            {detailLoading && (
+              <p className="text-sm text-slate-600">
+                Loading provider details...
+              </p>
+            )}
+            {detailError && (
+              <p className="text-sm text-red-600">
+                Unable to load provider details.
+              </p>
+            )}
+            {detail && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {detail.displayName}
+                    </h2>
+                    <p className="text-xs text-slate-600">
+                      {detail.city} - {detail.experienceYears} yrs experience -
+                      Radius {detail.serviceRadiusKm} km - Status:{' '}
+                      {detail.verificationStatus}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                {detail.bio && (
+                  <p className="text-sm text-slate-700">{detail.bio}</p>
+                )}
+
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Offered Services ({detail.services.length})
+                  </h3>
+                  {detail.services.length === 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      No offered services configured yet.
+                    </p>
+                  ) : (
+                    <ul className="mt-1 list-disc pl-5 text-xs text-slate-700">
+                      {detail.services.map((s) => (
+                        <li key={s.serviceId}>
+                          Service {s.serviceId}
+                          {s.customPrice != null
+                            ? ` - Custom INR ${Number(s.customPrice).toFixed(2)}`
+                            : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Uploaded Documents ({detail.documents.length})
+                  </h3>
+                  {detail.documents.length === 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      No documents uploaded.
+                    </p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200">
+                      {detail.documents.map((doc) => (
+                        <li
+                          key={doc.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                        >
+                          <span>
+                            <strong>{doc.docType}</strong> - {doc.originalName}{' '}
+                            ({Math.ceil(doc.sizeBytes / 1024)} KB) [{doc.status}
+                            ]
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void downloadAdminProviderDocument(
+                                detail.id,
+                                doc.id,
+                                doc.originalName,
+                              );
+                            }}
+                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          >
+                            Download document
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="border-t border-slate-200 pt-4">
+                  <label
+                    htmlFor="admin-verify-remarks"
+                    className="block text-sm font-medium text-slate-700"
+                  >
+                    Verification remarks
+                  </label>
+                  <input
+                    id="admin-verify-remarks"
+                    type="text"
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    placeholder="Required when rejecting or suspending"
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={verifyMutation.isPending}
+                      onClick={() => handleDecision('APPROVED')}
+                      className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      disabled={verifyMutation.isPending}
+                      onClick={() => handleDecision('REJECTED')}
+                      className="rounded-md bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={verifyMutation.isPending}
+                      onClick={() => handleDecision('SUSPENDED')}
+                      className="rounded-md border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      Suspend
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </AdminLayout>
+  );
+}

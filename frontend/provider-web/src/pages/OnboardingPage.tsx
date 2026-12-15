@@ -20,7 +20,7 @@ import type {
   DocumentType,
   ProviderAvailabilitySlot,
   ProviderProfile,
-  ProviderServiceItem,
+  ProviderServiceInput,
 } from '../types/provider';
 
 const profileSchema = z.object({
@@ -29,7 +29,11 @@ const profileSchema = z.object({
     .trim()
     .min(2, 'Display name must be at least 2 characters')
     .max(120, 'Display name must be at most 120 characters'),
-  bio: z.string().trim().max(1000, 'Bio must be at most 1000 characters'),
+  bio: z
+    .string()
+    .trim()
+    .min(1, 'Bio is required')
+    .max(1000, 'Bio must be at most 1000 characters'),
   experienceYears: z
     .string()
     .trim()
@@ -201,7 +205,8 @@ export function OnboardingPage() {
   });
 
   const saveServicesMutation = useMutation({
-    mutationFn: (items: ProviderServiceItem[]) => updateProviderServices(items),
+    mutationFn: (items: ProviderServiceInput[]) =>
+      updateProviderServices(items),
     onSuccess: async () => {
       setErrorMessage(null);
       setServicesDraft(null);
@@ -274,7 +279,7 @@ export function OnboardingPage() {
   };
 
   const handleSaveServices = () => {
-    const items: ProviderServiceItem[] = Object.entries(selectedServices).map(
+    const items: ProviderServiceInput[] = Object.entries(selectedServices).map(
       ([serviceId, priceText]) => ({
         serviceId,
         customPrice: priceText.trim() === '' ? null : Number(priceText),
@@ -374,7 +379,7 @@ export function OnboardingPage() {
               {!profile &&
                 'Save your provider profile below to start verification.'}
               {profile?.verificationStatus === 'PENDING' &&
-                'Complete your bio, choose at least one service, and upload an ID_PROOF document so an admin can approve your account.'}
+                'Complete every checklist item below so an admin can approve your account.'}
               {profile?.verificationStatus === 'APPROVED' &&
                 'Your account is approved and visible to customers. You can toggle Online when ready for bookings.'}
               {profile?.verificationStatus === 'REJECTED' &&
@@ -382,6 +387,87 @@ export function OnboardingPage() {
               {profile?.verificationStatus === 'SUSPENDED' &&
                 `Account suspended: ${profile.reviewRemarks ?? 'Contact support.'}`}
             </p>
+
+            {(() => {
+              const checklist = [
+                {
+                  key: 'displayName',
+                  label: 'Display name saved',
+                  met: Boolean(profile?.displayName?.trim()),
+                },
+                {
+                  key: 'city',
+                  label: 'City saved',
+                  met: Boolean(profile?.city?.trim()),
+                },
+                {
+                  key: 'bio',
+                  label: 'Bio saved',
+                  met: Boolean(profile?.bio?.trim()),
+                },
+                {
+                  key: 'services',
+                  label: 'At least one offered service saved',
+                  met: (profile?.services.length ?? 0) > 0,
+                },
+                {
+                  key: 'idProof',
+                  label: 'At least one ID_PROOF document uploaded',
+                  met: Boolean(
+                    profile?.documents.some(
+                      (doc) => doc.docType === 'ID_PROOF',
+                    ),
+                  ),
+                },
+              ];
+              return (
+                <div className="mt-4 border-t border-slate-200 pt-3">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                    What you still need before an admin can approve you
+                  </h2>
+                  <ul
+                    aria-label="Approval requirements checklist"
+                    className="mt-2 space-y-1 text-xs"
+                  >
+                    {checklist.map((item) => (
+                      <li
+                        key={item.key}
+                        className="flex items-center gap-2 text-slate-700"
+                      >
+                        {item.met ? (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="h-4 w-4 text-emerald-700"
+                            fill="currentColor"
+                          >
+                            <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 1 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z" />
+                          </svg>
+                        ) : (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="h-4 w-4 text-red-600"
+                            fill="currentColor"
+                          >
+                            <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" />
+                          </svg>
+                        )}
+                        <span
+                          className={
+                            item.met
+                              ? 'font-medium text-emerald-800'
+                              : 'font-medium text-red-700'
+                          }
+                        >
+                          {item.label} ({item.met ? 'Complete' : 'Missing'})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })()}
           </section>
         )}
 
@@ -403,7 +489,10 @@ export function OnboardingPage() {
           </p>
         )}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section
+          id="business-profile"
+          className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
           <h2 className="text-base font-semibold text-slate-900">
             1. Business Profile
           </h2>
@@ -530,7 +619,10 @@ export function OnboardingPage() {
 
         {profile && (
           <>
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section
+              id="offered-services"
+              className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
               <h2 className="text-base font-semibold text-slate-900">
                 2. Offered Services
               </h2>
@@ -597,19 +689,30 @@ export function OnboardingPage() {
                 is required for approval.
               </p>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <select
-                  aria-label="Document type"
-                  value={docType}
-                  onChange={(e) => setDocType(e.target.value as DocumentType)}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  {DOC_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
+              <div className="mt-4 flex flex-wrap items-end gap-3">
+                <div>
+                  <label
+                    htmlFor="prov-doc-type"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Document type
+                  </label>
+                  <select
+                    id="prov-doc-type"
+                    aria-label="Document type"
+                    value={docType}
+                    onChange={(e) => setDocType(e.target.value as DocumentType)}
+                    className="mt-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {DOC_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type === 'ID_PROOF'
+                          ? 'ID_PROOF (Required for approval)'
+                          : type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
                 <input
                   aria-label="Document file"
@@ -642,13 +745,15 @@ export function OnboardingPage() {
                       key={doc.id}
                       className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
                     >
-                      <div>
-                        <span className="font-medium text-slate-900">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
                           {doc.docType}
-                        </span>{' '}
-                        - {doc.originalName} ({Math.ceil(doc.sizeBytes / 1024)}{' '}
-                        KB) -{' '}
-                        <span className="text-xs font-medium text-slate-600">
+                        </span>
+                        <span className="text-slate-800">
+                          {doc.originalName} ({Math.ceil(doc.sizeBytes / 1024)}{' '}
+                          KB)
+                        </span>
+                        <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">
                           {doc.status}
                         </span>
                       </div>

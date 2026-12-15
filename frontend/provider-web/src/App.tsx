@@ -4,6 +4,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { OnboardingPage } from './pages/OnboardingPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 
 const queryClient = new QueryClient();
@@ -20,6 +21,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="PROVIDER">
                 <HomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute allowedRole="PROVIDER">
+                <ProfilePage />
               </ProtectedRoute>
             }
           />

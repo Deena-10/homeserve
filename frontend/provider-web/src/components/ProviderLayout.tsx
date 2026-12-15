@@ -43,6 +43,9 @@ export function ProviderLayout({ children }: ProviderLayoutProps) {
               <Link to="/" className={navLinkClass('/')}>
                 Dashboard
               </Link>
+              <Link to="/profile" className={navLinkClass('/profile')}>
+                My Profile
+              </Link>
               <Link to="/onboarding" className={navLinkClass('/onboarding')}>
                 Onboarding
               </Link>

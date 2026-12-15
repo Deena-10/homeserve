@@ -8,8 +8,15 @@ import type {
   ProviderDocument,
   ProviderProfile,
   ProviderProfilePayload,
+  ProviderServiceInput,
   ProviderServiceItem,
+  UserAccountProfile,
 } from '../types/provider';
+
+export async function fetchMyAccountProfile(): Promise<UserAccountProfile> {
+  const response = await apiClient.get<UserAccountProfile>('/api/users/me');
+  return response.data;
+}
 
 export async function fetchMyProviderProfile(): Promise<ProviderProfile | null> {
   try {
@@ -56,7 +63,7 @@ export async function fetchCatalogServiceOptions(): Promise<
 }
 
 export async function updateProviderServices(
-  items: ProviderServiceItem[],
+  items: ProviderServiceInput[],
 ): Promise<ProviderServiceItem[]> {
   const response = await apiClient.put<ProviderServiceItem[]>(
     '/api/provider/services',

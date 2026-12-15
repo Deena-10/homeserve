@@ -6,8 +6,25 @@ export type DocumentType =
 
 export type DocumentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+export interface UserAccountProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  photoUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProviderServiceInput {
+  serviceId: string;
+  customPrice: number | null;
+}
+
 export interface ProviderServiceItem {
   serviceId: string;
+  serviceName: string;
+  categoryName: string | null;
   customPrice: number | null;
 }
 

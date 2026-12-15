@@ -92,7 +92,7 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `GET` | `/api/admin/providers` | `ADMIN` | `?status=&page=0&size=20` | `200 PageResponse<AdminProviderSummaryResponse>` |
 | `GET` | `/api/admin/providers/{id}` | `ADMIN` | Full onboarding detail including services, documents, availability | `200 AdminProviderDetailResponse` |
 | `GET` | `/api/admin/providers/{id}/documents/{docId}/file` | `ADMIN` | Streams provider document bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
-| `PATCH` | `/api/admin/providers/{id}/verification` | `ADMIN` | `{ status (APPROVED \| REJECTED \| SUSPENDED), remarks? }`; `APPROVED` requires complete profile and `ID_PROOF` document | `200 AdminProviderDetailResponse` |
+| `PATCH` | `/api/admin/providers/{id}/verification` | `ADMIN` | `{ status (APPROVED \| REJECTED \| SUSPENDED), remarks? }`; `APPROVED` checks displayName, city, bio, >= 1 service, and >= 1 `ID_PROOF` document (`422` returns `unmetRequirements` list) | `200 AdminProviderDetailResponse` |
 
 ### Public Provider Endpoints
 
@@ -128,6 +128,7 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 
 | Method | Path | Access | Request / Params | Response |
 |---|---|---|---|---|
+| `GET` | `/internal/services` | `INTERNAL_API_KEY` | `?ids=<uuid1,uuid2>` (max 100 IDs); batch lookup returning `{ id, name, categoryName, active }` for `user-service` | `200 List<InternalServiceSummaryResponse>` |
 | `GET` | `/internal/services/{id}` | `INTERNAL_API_KEY` | Service lookup for `booking-service` and `user-service` | `200 ServiceResponse` |
 
 ### Common Infrastructure Endpoints (all four backend services)

@@ -12,6 +12,7 @@ Service catalog microservice for HomeServe. Owns service categories and service 
 - `GET /api/catalog/services/{id}` - Service detail if active (public)
 - `GET/POST/PUT/DELETE /api/admin/catalog/categories` - Manage categories and soft-deactivate via `active=false` (`ADMIN`)
 - `GET/POST/PUT/DELETE /api/admin/catalog/services` - Manage services and soft-deactivate via `active=false` (`ADMIN`)
+- `GET /internal/services?ids=<uuid1,uuid2>` - Batch internal service summary lookup (max 100 IDs, `X-Internal-Api-Key`)
 - `GET /internal/services/{id}` - Internal service lookup (`X-Internal-Api-Key`)
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)

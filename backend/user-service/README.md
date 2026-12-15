@@ -18,8 +18,8 @@ User and provider profile service for HomeServe. Owns customer profiles, address
 - `POST /api/provider/documents`, `GET /api/provider/documents`, `GET /api/provider/documents/{docId}/file` - Upload (PDF/JPEG/PNG, max 5 MB), list, and stream own verification documents (`PROVIDER`)
 - `PUT /api/provider/availability` - Replace weekly availability slots (`PROVIDER`)
 - `PATCH /api/provider/online` - Toggle online flag once `APPROVED` (`PROVIDER`)
-- `GET /api/admin/providers`, `GET /api/admin/providers/{id}`, `GET /api/admin/providers/{id}/documents/{docId}/file`, `PATCH /api/admin/providers/{id}/verification` - Admin provider review, document streaming, and verification decision (`ADMIN`)
-- `GET /api/providers`, `GET /api/providers/{id}` - Public search and detail for `APPROVED` providers only
+- `GET /api/admin/providers`, `GET /api/admin/providers/{id}`, `GET /api/admin/providers/{id}/documents/{docId}/file`, `PATCH /api/admin/providers/{id}/verification` - Admin provider review (with resolved service names), document streaming, and verification decision (returns all `unmetRequirements` in `422`) (`ADMIN`)
+- `GET /api/providers`, `GET /api/providers/{id}` - Public search and detail for `APPROVED` providers only (with resolved service names)
 - `GET /internal/addresses/{id}?userId=<uuid>` - Internal address lookup for `booking-service` (`X-Internal-Api-Key`)
 - `GET /internal/providers/{id}` - Internal provider summary lookup (`X-Internal-Api-Key`)
 - `GET /actuator/health` - Service health status (`UP`)

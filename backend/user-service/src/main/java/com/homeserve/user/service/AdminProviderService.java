@@ -20,6 +20,7 @@ import com.homeserve.user.repository.ProviderProfileRepository;
 import com.homeserve.user.repository.ProviderServiceRepository;
 import com.homeserve.user.storage.DocumentStorage;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,9 +30,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminProviderService {
@@ -131,25 +134,28 @@ public class AdminProviderService {
     }
 
     private void validateReadyForApproval(ProviderProfile profile) {
-        if (profile.getDisplayName() == null || profile.getDisplayName().isBlank()
-                || profile.getCity() == null || profile.getCity().isBlank()
-                || profile.getBio() == null || profile.getBio().isBlank()) {
-            throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "PROFILE_INCOMPLETE",
-                    "Provider display name, city, and bio must be completed before approval");
+        List<String> unmet = new ArrayList<>();
+        if (profile.getDisplayName() == null || profile.getDisplayName().isBlank()) {
+            unmet.add("Display name is required before approval");
+        }
+        if (profile.getCity() == null || profile.getCity().isBlank()) {
+            unmet.add("City is required before approval");
+        }
+        if (profile.getBio() == null || profile.getBio().isBlank()) {
+            unmet.add("Bio is required before approval");
         }
         if (providerServiceRepository.findByProviderId(profile.getId()).isEmpty()) {
-            throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "PROFILE_INCOMPLETE",
-                    "Provider must configure at least one offered service before approval");
+            unmet.add("At least one offered service is required before approval");
         }
         if (!providerDocumentRepository.existsByProviderIdAndDocType(profile.getId(), DocumentType.ID_PROOF)) {
-            throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "PROFILE_INCOMPLETE",
-                    "At least one ID_PROOF document is required before approval");
+            unmet.add("At least one ID_PROOF document is required before approval");
+        }
+        if (!unmet.isEmpty()) {
+            log.warn("Provider {} failed approval checklist: {}", profile.getId(), unmet);
+            String message = unmet.size() == 1
+                    ? unmet.get(0)
+                    : "Provider onboarding is incomplete: " + String.join("; ", unmet);
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PROFILE_INCOMPLETE", message, unmet);
         }
     }
 

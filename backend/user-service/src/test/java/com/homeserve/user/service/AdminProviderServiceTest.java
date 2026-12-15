@@ -51,7 +51,31 @@ class AdminProviderServiceTest {
     private AdminProviderService adminProviderService;
 
     @Test
-    void rejectsApprovalWhenIdProofOrServicesMissing() {
+    void rejectsApprovalWithAllUnmetRequirements() {
+        ProviderProfile profile = new ProviderProfile(
+                UUID.randomUUID(), " ", " ", 5, " ", 15, null, null);
+        when(providerProfileRepository.findById(profile.getId())).thenReturn(Optional.of(profile));
+        when(providerServiceRepository.findByProviderId(profile.getId())).thenReturn(List.of());
+        when(providerDocumentRepository.existsByProviderIdAndDocType(profile.getId(), DocumentType.ID_PROOF))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> adminProviderService.verifyProvider(
+                profile.getId(), UUID.randomUUID(), new VerifyProviderRequest(VerificationStatus.APPROVED, "OK")))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(apiEx.getUnmetRequirements()).containsExactly(
+                            "Display name is required before approval",
+                            "City is required before approval",
+                            "Bio is required before approval",
+                            "At least one offered service is required before approval",
+                            "At least one ID_PROOF document is required before approval");
+                });
+    }
+
+    @Test
+    void rejectsApprovalWhenOnlyIdProofIsMissing() {
         ProviderProfile profile = new ProviderProfile(
                 UUID.randomUUID(), "Ravi", "Experienced electrician", 5, "Chennai", 15, null, null);
         when(providerProfileRepository.findById(profile.getId())).thenReturn(Optional.of(profile));
@@ -63,8 +87,12 @@ class AdminProviderServiceTest {
         assertThatThrownBy(() -> adminProviderService.verifyProvider(
                 profile.getId(), UUID.randomUUID(), new VerifyProviderRequest(VerificationStatus.APPROVED, "OK")))
                 .isInstanceOf(ApiException.class)
-                .extracting(ex -> ((ApiException) ex).getStatus())
-                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(apiEx.getUnmetRequirements()).containsExactly(
+                            "At least one ID_PROOF document is required before approval");
+                });
     }
 
     @Test

@@ -24,7 +24,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleApiException(
             ApiException ex,
             HttpServletRequest request) {
-        return build(ex.getStatus(), ex.getErrorCode(), ex.getMessage(), request.getRequestURI(), List.of());
+        ErrorResponse body = new ErrorResponse(
+                Instant.now(),
+                ex.getStatus().value(),
+                ex.getErrorCode(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                List.of(),
+                ex.getUnmetRequirements());
+        return ResponseEntity.status(ex.getStatus()).body(body);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -117,7 +125,8 @@ public class GlobalExceptionHandler {
             String message,
             String path,
             List<ErrorResponse.FieldErrorDetail> fieldErrors) {
-        ErrorResponse body = new ErrorResponse(Instant.now(), status.value(), error, message, path, fieldErrors);
+        ErrorResponse body = new ErrorResponse(
+                Instant.now(), status.value(), error, message, path, fieldErrors, List.of());
         return ResponseEntity.status(status).body(body);
     }
 }

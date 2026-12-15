@@ -3,7 +3,9 @@ package com.homeserve.user;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.homeserve.user.client.CatalogClient;
+import com.homeserve.user.entity.ProviderProfile;
 import com.homeserve.user.exception.ApiException;
+import com.homeserve.user.repository.ProviderProfileRepository;
 import com.homeserve.user.storage.InMemoryDocumentStorage;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -62,6 +64,9 @@ class ProviderOnboardingIntegrationTests {
     @Autowired
     private InMemoryDocumentStorage inMemoryDocumentStorage;
 
+    @Autowired
+    private ProviderProfileRepository providerProfileRepository;
+
     @MockitoBean
     private CatalogClient catalogClient;
 
@@ -72,8 +77,9 @@ class ProviderOnboardingIntegrationTests {
     private String internalApiKey;
 
     @BeforeEach
-    void clearStorage() {
+    void clearStorageAndProviders() {
         inMemoryDocumentStorage.clear();
+        providerProfileRepository.deleteAll();
     }
 
     private String issueToken(UUID userId, String role, String name, String email) throws Exception {
@@ -309,5 +315,126 @@ class ProviderOnboardingIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationStatus").value("APPROVED"))
                 .andExpect(jsonPath("$.offeredServiceIds[0]").value(serviceId.toString()));
+    }
+
+    @Test
+    void approvalReturnsAllUnmetRequirementsUntilComplete() throws Exception {
+        UUID providerUserId = UUID.randomUUID();
+        UUID adminUserId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        String providerToken = issueToken(providerUserId, "PROVIDER", "Meena", "meena@example.com");
+        String adminToken = issueToken(adminUserId, "ADMIN", "Admin", "admin@homeserve.local");
+
+        when(catalogClient.getRequiredActiveService(serviceId))
+                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "Switch Repair", true));
+
+        // 1. Blank bio -> fails bio, service, and ID_PROOF simultaneously
+        MvcResult createdRes = mockMvc.perform(post("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Meena Services",
+                                  "bio": "   ",
+                                  "experienceYears": 2,
+                                  "city": "Madurai",
+                                  "serviceRadiusKm": 10
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID providerId = UUID.fromString(
+                objectMapper.readTree(createdRes.getResponse().getContentAsString()).get("id").asText());
+
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": null}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("PROFILE_INCOMPLETE"))
+                .andExpect(jsonPath("$.unmetRequirements.length()").value(3))
+                .andExpect(jsonPath("$.unmetRequirements[0]").value("Bio is required before approval"))
+                .andExpect(jsonPath("$.unmetRequirements[1]").value("At least one offered service is required before approval"))
+                .andExpect(jsonPath("$.unmetRequirements[2]").value("At least one ID_PROOF document is required before approval"));
+
+        // 2. Fix bio -> now fails service and ID_PROOF
+        mockMvc.perform(put("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Meena Services",
+                                  "bio": "Licensed residential repair technician",
+                                  "experienceYears": 2,
+                                  "city": "Madurai",
+                                  "serviceRadiusKm": 10
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": null}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.unmetRequirements.length()").value(2))
+                .andExpect(jsonPath("$.unmetRequirements[0]").value("At least one offered service is required before approval"))
+                .andExpect(jsonPath("$.unmetRequirements[1]").value("At least one ID_PROOF document is required before approval"));
+
+        // 3. Add service + ADDRESS_PROOF only -> still fails ID_PROOF
+        mockMvc.perform(put("/api/provider/services")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"serviceId\":\"%s\",\"customPrice\":250}]}".formatted(serviceId)))
+                .andExpect(status().isOk());
+
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01};
+        mockMvc.perform(multipart("/api/provider/documents")
+                        .file(new MockMultipartFile("file", "address.png", "image/png", pngBytes))
+                        .param("docType", "ADDRESS_PROOF")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": null}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.unmetRequirements.length()").value(1))
+                .andExpect(jsonPath("$.unmetRequirements[0]").value("At least one ID_PROOF document is required before approval"));
+
+        // 4. Upload ID_PROOF + blank displayName/city persisted -> tests displayName and city checks
+        byte[] pdfBytes = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
+        mockMvc.perform(multipart("/api/provider/documents")
+                        .file(new MockMultipartFile("file", "id.pdf", "application/pdf", pdfBytes))
+                        .param("docType", "ID_PROOF")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isCreated());
+
+        ProviderProfile persisted = providerProfileRepository.findById(providerId).orElseThrow();
+        persisted.setDisplayName(" ");
+        persisted.setCity(" ");
+        providerProfileRepository.saveAndFlush(persisted);
+
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": null}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.unmetRequirements.length()").value(2))
+                .andExpect(jsonPath("$.unmetRequirements[0]").value("Display name is required before approval"))
+                .andExpect(jsonPath("$.unmetRequirements[1]").value("City is required before approval"));
+
+        // 5. Restore displayName and city -> approval succeeds
+        persisted.setDisplayName("Meena Services");
+        persisted.setCity("Madurai");
+        providerProfileRepository.saveAndFlush(persisted);
+
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": \"All items checked\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationStatus").value("APPROVED"));
     }
 }

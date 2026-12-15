@@ -1,5 +1,7 @@
 export interface PublicProviderService {
   serviceId: string;
+  serviceName: string;
+  categoryName: string | null;
   customPrice: number | null;
 }
 

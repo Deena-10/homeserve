@@ -183,9 +183,24 @@ export function ServiceDetailPage() {
                             {provider.bio}
                           </p>
                         )}
+                        {provider.services.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {provider.services.map((svc) => (
+                              <span
+                                key={svc.serviceId}
+                                className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                              >
+                                {svc.serviceName}
+                                {svc.categoryName
+                                  ? ` (${svc.categoryName})`
+                                  : ''}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {matchedService?.customPrice != null && (
                           <p className="mt-2 text-xs font-medium text-slate-900">
-                            Provider rate: INR{' '}
+                            {matchedService.serviceName} rate: INR{' '}
                             {Number(matchedService.customPrice).toFixed(2)}
                           </p>
                         )}

@@ -39,7 +39,14 @@ describe('ServiceDetailPage', () => {
           ratingAvg: 4.8,
           ratingCount: 15,
           online: true,
-          services: [{ serviceId: 'svc-1', customPrice: 549 }],
+          services: [
+            {
+              serviceId: 'svc-1',
+              serviceName: '[Sample] Split AC Foam Jet Service',
+              categoryName: 'AC Repair',
+              customPrice: 549,
+            },
+          ],
         },
       ],
       page: 0,
@@ -73,6 +80,12 @@ describe('ServiceDetailPage', () => {
 
     expect(await screen.findByText('CoolAir Experts')).toBeInTheDocument();
     expect(screen.getByText('Online')).toBeInTheDocument();
-    expect(screen.getByText('Provider rate: INR 549.00')).toBeInTheDocument();
+    expect(
+      screen.getByText('[Sample] Split AC Foam Jet Service (AC Repair)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('[Sample] Split AC Foam Jet Service rate: INR 549.00'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/svc-1/)).not.toBeInTheDocument();
   });
 });

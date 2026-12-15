@@ -8,6 +8,8 @@ export type DocumentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface ProviderServiceItem {
   serviceId: string;
+  serviceName: string;
+  categoryName: string | null;
   customPrice: number | null;
 }
 
@@ -38,6 +40,7 @@ export interface AdminProviderSummary {
   online: boolean;
   ratingAvg: number;
   ratingCount: number;
+  services: ProviderServiceItem[];
   createdAt: string;
   updatedAt: string;
 }

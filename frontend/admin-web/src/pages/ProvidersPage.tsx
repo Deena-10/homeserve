@@ -173,6 +173,7 @@ export function ProvidersPage() {
                   <th className="px-4 py-3 font-semibold">Provider</th>
                   <th className="px-4 py-3 font-semibold">City</th>
                   <th className="px-4 py-3 font-semibold">Experience</th>
+                  <th className="px-4 py-3 font-semibold">Services</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold">Action</th>
                 </tr>
@@ -188,6 +189,11 @@ export function ProvidersPage() {
                     </td>
                     <td className="px-4 py-3 text-slate-600">
                       {provider.experienceYears} yrs
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      {provider.services.length > 0
+                        ? provider.services.map((s) => s.serviceName).join(', ')
+                        : 'None'}
                     </td>
                     <td className="px-4 py-3 text-xs font-medium text-slate-700">
                       {provider.verificationStatus}
@@ -262,7 +268,8 @@ export function ProvidersPage() {
                     <ul className="mt-1 list-disc pl-5 text-xs text-slate-700">
                       {detail.services.map((s) => (
                         <li key={s.serviceId}>
-                          Service {s.serviceId}
+                          {s.serviceName}
+                          {s.categoryName ? ` (${s.categoryName})` : ''}
                           {s.customPrice != null
                             ? ` - Custom INR ${Number(s.customPrice).toFixed(2)}`
                             : ''}
@@ -287,11 +294,18 @@ export function ProvidersPage() {
                           key={doc.id}
                           className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                         >
-                          <span>
-                            <strong>{doc.docType}</strong> - {doc.originalName}{' '}
-                            ({Math.ceil(doc.sizeBytes / 1024)} KB) [{doc.status}
-                            ]
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
+                              {doc.docType}
+                            </span>
+                            <span className="text-slate-700">
+                              {doc.originalName} (
+                              {Math.ceil(doc.sizeBytes / 1024)} KB)
+                            </span>
+                            <span className="rounded bg-slate-200 px-2 py-0.5 font-medium text-slate-700">
+                              {doc.status}
+                            </span>
+                          </div>
                           <button
                             type="button"
                             onClick={() => {
@@ -311,48 +325,145 @@ export function ProvidersPage() {
                   )}
                 </div>
 
-                <div className="border-t border-slate-200 pt-4">
-                  <label
-                    htmlFor="admin-verify-remarks"
-                    className="block text-sm font-medium text-slate-700"
-                  >
-                    Verification remarks
-                  </label>
-                  <input
-                    id="admin-verify-remarks"
-                    type="text"
-                    value={remarks}
-                    onChange={(e) => setRemarks(e.target.value)}
-                    placeholder="Required when rejecting or suspending"
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={verifyMutation.isPending}
-                      onClick={() => handleDecision('APPROVED')}
-                      className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      disabled={verifyMutation.isPending}
-                      onClick={() => handleDecision('REJECTED')}
-                      className="rounded-md bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
-                    >
-                      Reject
-                    </button>
-                    <button
-                      type="button"
-                      disabled={verifyMutation.isPending}
-                      onClick={() => handleDecision('SUSPENDED')}
-                      className="rounded-md border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                    >
-                      Suspend
-                    </button>
-                  </div>
-                </div>
+                {(() => {
+                  const checklist = [
+                    {
+                      key: 'displayName',
+                      label: 'Display name completed',
+                      met: Boolean(detail.displayName?.trim()),
+                    },
+                    {
+                      key: 'city',
+                      label: 'City provided',
+                      met: Boolean(detail.city?.trim()),
+                    },
+                    {
+                      key: 'bio',
+                      label: 'Bio completed',
+                      met: Boolean(detail.bio?.trim()),
+                    },
+                    {
+                      key: 'services',
+                      label: 'At least one offered service selected',
+                      met: detail.services.length > 0,
+                    },
+                    {
+                      key: 'idProof',
+                      label: 'ID proof (ID_PROOF) uploaded',
+                      met: detail.documents.some(
+                        (doc) => doc.docType === 'ID_PROOF',
+                      ),
+                    },
+                  ];
+                  const missing = checklist.filter((item) => !item.met);
+
+                  return (
+                    <div className="border-t border-slate-200 pt-4">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Approval Checklist
+                      </h3>
+                      <ul
+                        aria-label="Approval checklist"
+                        className="mt-2 space-y-1 text-xs"
+                      >
+                        {checklist.map((item) => (
+                          <li
+                            key={item.key}
+                            className="flex items-center gap-2 text-slate-700"
+                          >
+                            {item.met ? (
+                              <svg
+                                aria-hidden="true"
+                                viewBox="0 0 16 16"
+                                className="h-4 w-4 text-emerald-700"
+                                fill="currentColor"
+                              >
+                                <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 1 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z" />
+                              </svg>
+                            ) : (
+                              <svg
+                                aria-hidden="true"
+                                viewBox="0 0 16 16"
+                                className="h-4 w-4 text-red-600"
+                                fill="currentColor"
+                              >
+                                <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" />
+                              </svg>
+                            )}
+                            <span
+                              className={
+                                item.met
+                                  ? 'font-medium text-emerald-800'
+                                  : 'font-medium text-red-700'
+                              }
+                            >
+                              {item.label} ({item.met ? 'Complete' : 'Missing'})
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      {missing.length > 0 && (
+                        <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                          Cannot approve yet. Missing:{' '}
+                          {missing.map((m) => m.label).join(', ')}.
+                        </p>
+                      )}
+
+                      {actionError && (
+                        <p
+                          role="alert"
+                          className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700"
+                        >
+                          {actionError}
+                        </p>
+                      )}
+
+                      <label
+                        htmlFor="admin-verify-remarks"
+                        className="mt-3 block text-sm font-medium text-slate-700"
+                      >
+                        Verification remarks
+                      </label>
+                      <input
+                        id="admin-verify-remarks"
+                        type="text"
+                        value={remarks}
+                        onChange={(e) => setRemarks(e.target.value)}
+                        placeholder="Required when rejecting or suspending"
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                      />
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={
+                            verifyMutation.isPending || missing.length > 0
+                          }
+                          onClick={() => handleDecision('APPROVED')}
+                          className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={verifyMutation.isPending}
+                          onClick={() => handleDecision('REJECTED')}
+                          className="rounded-md bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          disabled={verifyMutation.isPending}
+                          onClick={() => handleDecision('SUSPENDED')}
+                          className="rounded-md border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                        >
+                          Suspend
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </section>

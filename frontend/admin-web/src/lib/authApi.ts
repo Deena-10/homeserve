@@ -9,6 +9,7 @@ interface FieldErrorItem {
 
 interface ApiErrorPayload {
   message?: string;
+  unmetRequirements?: string[];
   fieldErrors?: FieldErrorItem[] | Record<string, string>;
 }
 
@@ -39,6 +40,12 @@ export function extractApiErrorMessage(
   const data = error.response?.data;
   if (!data) {
     return fallback;
+  }
+  if (
+    Array.isArray(data.unmetRequirements) &&
+    data.unmetRequirements.length > 0
+  ) {
+    return data.unmetRequirements.join('; ');
   }
   if (Array.isArray(data.fieldErrors) && data.fieldErrors.length > 0) {
     const first = data.fieldErrors[0];

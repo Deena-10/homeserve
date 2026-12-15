@@ -224,4 +224,39 @@ class CatalogIntegrationTests {
         mockMvc.perform(get("/api/catalog/services/" + serviceId))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void internalBatchLookupRequiresApiKeyReturnsSummariesAndEnforcesMaxIds() throws Exception {
+        String seededId1 = "22222222-2222-2222-2222-222222222101";
+        String seededId2 = "22222222-2222-2222-2222-222222222103";
+        String unknownId = UUID.randomUUID().toString();
+
+        mockMvc.perform(get("/internal/services").param("ids", seededId1))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/internal/services")
+                        .header("X-Internal-Api-Key", "wrong-key")
+                        .param("ids", seededId1))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/internal/services")
+                        .header("X-Internal-Api-Key", internalApiKey)
+                        .param("ids", seededId1 + "," + seededId2 + "," + unknownId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.containsInAnyOrder(seededId1, seededId2)))
+                .andExpect(jsonPath("$[0].name").isNotEmpty())
+                .andExpect(jsonPath("$[0].categoryName").isNotEmpty())
+                .andExpect(jsonPath("$[0].active").value(true));
+
+        String tooManyIds = java.util.stream.IntStream.range(0, 101)
+                .mapToObj(i -> UUID.randomUUID().toString())
+                .collect(java.util.stream.Collectors.joining(","));
+
+        mockMvc.perform(get("/internal/services")
+                        .header("X-Internal-Api-Key", internalApiKey)
+                        .param("ids", tooManyIds))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("TOO_MANY_IDS"));
+    }
 }

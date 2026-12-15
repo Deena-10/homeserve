@@ -30,8 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -111,6 +113,7 @@ public class ProviderOnboardingService {
     public List<ProviderServiceDto> updateServices(UUID userId, ProviderServicesRequest request) {
         ProviderProfile profile = requireProfile(userId);
         Set<UUID> seenServiceIds = new HashSet<>();
+        Map<UUID, CatalogClient.CatalogServiceItem> verifiedItems = new HashMap<>();
         for (ProviderServicesRequest.ServiceItem item : request.items()) {
             if (!seenServiceIds.add(item.serviceId())) {
                 throw new ApiException(
@@ -118,7 +121,8 @@ public class ProviderOnboardingService {
                         "DUPLICATE_SERVICE",
                         "Duplicate service ID: " + item.serviceId());
             }
-            catalogClient.getRequiredActiveService(item.serviceId());
+            CatalogClient.CatalogServiceItem resolved = catalogClient.getRequiredActiveService(item.serviceId());
+            verifiedItems.put(item.serviceId(), resolved);
         }
 
         providerServiceRepository.deleteAllByProviderId(profile.getId());
@@ -126,7 +130,7 @@ public class ProviderOnboardingService {
                 .map(item -> new ProviderService(profile.getId(), item.serviceId(), item.customPrice()))
                 .toList();
         return providerServiceRepository.saveAllAndFlush(saved).stream()
-                .map(ProviderServiceDto::from)
+                .map(entity -> ProviderServiceDto.from(entity, verifiedItems))
                 .toList();
     }
 
@@ -249,9 +253,8 @@ public class ProviderOnboardingService {
 
     private ProviderProfileResponse buildProfileResponse(ProviderProfile profile) {
         UUID providerId = profile.getId();
-        List<ProviderServiceDto> services = providerServiceRepository.findByProviderId(providerId).stream()
-                .map(ProviderServiceDto::from)
-                .toList();
+        List<ProviderServiceDto> services = ProviderServiceDto.enrich(
+                providerServiceRepository.findByProviderId(providerId), catalogClient);
         List<ProviderDocumentDto> documents = providerDocumentRepository
                 .findByProviderIdOrderByCreatedAtDesc(providerId).stream()
                 .map(ProviderDocumentDto::from)

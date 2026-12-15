@@ -112,9 +112,12 @@ class ProviderOnboardingIntegrationTests {
         String adminToken = issueToken(adminUserId, "ADMIN", "Admin", "admin@homeserve.local");
 
         when(catalogClient.getRequiredActiveService(serviceId))
-                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "Fan Repair", true));
+                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "Fan Repair", "Electrical", true));
         when(catalogClient.getRequiredActiveService(invalidServiceId))
                 .thenThrow(new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SERVICE", "Service not found"));
+        when(catalogClient.getServiceSummaries(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(java.util.Map.of(
+                        serviceId, new CatalogClient.CatalogServiceItem(serviceId, "Fan Repair", "Electrical", true)));
 
         // Role enforcement
         mockMvc.perform(get("/api/provider/profile")
@@ -266,13 +269,26 @@ class ProviderOnboardingIntegrationTests {
                 .andExpect(content().bytes(validPdfBytes));
 
         // Admin approves provider A -> records reviewerId and unlocks online + public visibility
+        mockMvc.perform(get("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerTokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.services[0].serviceName").value("Fan Repair"))
+                .andExpect(jsonPath("$.services[0].categoryName").value("Electrical"));
+
+        mockMvc.perform(get("/api/admin/providers")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "PENDING"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].services[0].serviceName").value("Fan Repair"));
+
         mockMvc.perform(patch("/api/admin/providers/" + providerIdA + "/verification")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": \"APPROVED\", \"remarks\": \"KYC verified\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationStatus").value("APPROVED"))
-                .andExpect(jsonPath("$.reviewedBy").value(adminUserId.toString()));
+                .andExpect(jsonPath("$.reviewedBy").value(adminUserId.toString()))
+                .andExpect(jsonPath("$.services[0].serviceName").value("Fan Repair"));
 
         mockMvc.perform(patch("/api/provider/online")
                         .header("Authorization", "Bearer " + providerTokenA)
@@ -288,6 +304,8 @@ class ProviderOnboardingIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].displayName").value("Ravi Electricals"))
+                .andExpect(jsonPath("$.content[0].services[0].serviceName").value("Fan Repair"))
+                .andExpect(jsonPath("$.content[0].services[0].categoryName").value("Electrical"))
                 .andReturn();
         JsonNode publicItem = objectMapper.readTree(publicList.getResponse().getContentAsString()).get("content").get(0);
         assertThat(publicItem.has("latitude")).isFalse();
@@ -298,6 +316,7 @@ class ProviderOnboardingIntegrationTests {
         MvcResult publicDetail = mockMvc.perform(get("/api/providers/" + providerIdA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availability[0].dayOfWeek").value(1))
+                .andExpect(jsonPath("$.services[0].serviceName").value("Fan Repair"))
                 .andReturn();
         JsonNode detailJson = objectMapper.readTree(publicDetail.getResponse().getContentAsString());
         assertThat(detailJson.has("latitude")).isFalse();
@@ -326,7 +345,7 @@ class ProviderOnboardingIntegrationTests {
         String adminToken = issueToken(adminUserId, "ADMIN", "Admin", "admin@homeserve.local");
 
         when(catalogClient.getRequiredActiveService(serviceId))
-                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "Switch Repair", true));
+                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "Switch Repair", "Electrical", true));
 
         // 1. Blank bio -> fails bio, service, and ID_PROOF simultaneously
         MvcResult createdRes = mockMvc.perform(post("/api/provider/profile")

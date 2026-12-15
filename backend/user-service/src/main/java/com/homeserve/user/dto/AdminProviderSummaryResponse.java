@@ -5,6 +5,7 @@ import com.homeserve.user.entity.VerificationStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record AdminProviderSummaryResponse(
@@ -16,10 +17,13 @@ public record AdminProviderSummaryResponse(
         boolean online,
         BigDecimal ratingAvg,
         int ratingCount,
+        List<ProviderServiceDto> services,
         Instant createdAt,
         Instant updatedAt
 ) {
-    public static AdminProviderSummaryResponse from(ProviderProfile profile) {
+    public static AdminProviderSummaryResponse from(
+            ProviderProfile profile,
+            List<ProviderServiceDto> services) {
         return new AdminProviderSummaryResponse(
                 profile.getId(),
                 profile.getDisplayName(),
@@ -29,6 +33,7 @@ public record AdminProviderSummaryResponse(
                 profile.isOnline(),
                 profile.getRatingAvg(),
                 profile.getRatingCount(),
+                services,
                 profile.getCreatedAt(),
                 profile.getUpdatedAt()
         );

@@ -1,5 +1,6 @@
 package com.homeserve.user.service;
 
+import com.homeserve.user.client.CatalogClient;
 import com.homeserve.user.dto.VerifyProviderRequest;
 import com.homeserve.user.entity.DocumentStatus;
 import com.homeserve.user.entity.DocumentType;
@@ -46,6 +47,9 @@ class AdminProviderServiceTest {
 
     @Mock
     private DocumentStorage documentStorage;
+
+    @Mock
+    private CatalogClient catalogClient;
 
     @InjectMocks
     private AdminProviderService adminProviderService;
@@ -134,5 +138,38 @@ class AdminProviderServiceTest {
                 .isInstanceOf(ApiException.class)
                 .extracting(ex -> ((ApiException) ex).getErrorCode())
                 .isEqualTo("REMARKS_REQUIRED");
+    }
+
+    @Test
+    void adminListAndDetailResolveNamesAndFallBackOnMissingOrFailedCatalog() {
+        ProviderProfile profile = new ProviderProfile(
+                UUID.randomUUID(), "Ravi", "Bio", 4, "Chennai", 15, null, null);
+        UUID knownId = UUID.randomUUID();
+        UUID missingId = UUID.randomUUID();
+
+        when(providerProfileRepository.findAll(any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(profile)));
+        when(providerProfileRepository.findById(profile.getId())).thenReturn(Optional.of(profile));
+        when(providerServiceRepository.findByProviderIdIn(List.of(profile.getId())))
+                .thenReturn(List.of(
+                        new ProviderService(profile.getId(), knownId, null),
+                        new ProviderService(profile.getId(), missingId, null)));
+        when(providerServiceRepository.findByProviderId(profile.getId()))
+                .thenReturn(List.of(new ProviderService(profile.getId(), knownId, null)));
+        when(providerDocumentRepository.findByProviderIdOrderByCreatedAtDesc(profile.getId())).thenReturn(List.of());
+        when(providerAvailabilityRepository.findByProviderIdOrderByDayOfWeekAsc(profile.getId()))
+                .thenReturn(List.of());
+        when(catalogClient.getServiceSummaries(any()))
+                .thenReturn(java.util.Map.of(knownId,
+                        new CatalogClient.CatalogServiceItem(knownId, "Tap Repair", "Plumbing", true)));
+
+        var page = adminProviderService.listProviders(null, 0, 20);
+        assertThat(page.content().get(0).services().get(0).serviceName()).isEqualTo("Tap Repair");
+        assertThat(page.content().get(0).services().get(0).categoryName()).isEqualTo("Plumbing");
+        assertThat(page.content().get(0).services().get(1).serviceName()).isEqualTo("Unavailable service");
+
+        when(catalogClient.getServiceSummaries(any())).thenThrow(new RuntimeException("Down"));
+        var detail = adminProviderService.getProviderDetail(profile.getId());
+        assertThat(detail.services().get(0).serviceName()).isEqualTo("Unavailable service");
     }
 }

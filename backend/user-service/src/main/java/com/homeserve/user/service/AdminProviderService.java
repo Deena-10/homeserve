@@ -1,5 +1,6 @@
 package com.homeserve.user.service;
 
+import com.homeserve.user.client.CatalogClient;
 import com.homeserve.user.dto.AdminProviderDetailResponse;
 import com.homeserve.user.dto.AdminProviderSummaryResponse;
 import com.homeserve.user.dto.PageResponse;
@@ -32,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -44,6 +46,7 @@ public class AdminProviderService {
     private final ProviderDocumentRepository providerDocumentRepository;
     private final ProviderAvailabilityRepository providerAvailabilityRepository;
     private final DocumentStorage documentStorage;
+    private final CatalogClient catalogClient;
 
     @Transactional(readOnly = true)
     public PageResponse<AdminProviderSummaryResponse> listProviders(
@@ -58,7 +61,15 @@ public class AdminProviderService {
                 ? providerProfileRepository.findAll(pageable)
                 : providerProfileRepository.findByVerificationStatus(status, pageable);
 
-        return PageResponse.from(result.map(AdminProviderSummaryResponse::from));
+        List<UUID> providerIds = result.getContent().stream().map(ProviderProfile::getId).toList();
+        Map<UUID, List<ProviderServiceDto>> servicesByProvider = providerIds.isEmpty()
+                ? Map.of()
+                : ProviderServiceDto.enrichByProvider(
+                        providerServiceRepository.findByProviderIdIn(providerIds), catalogClient);
+
+        return PageResponse.from(result.map(profile -> AdminProviderSummaryResponse.from(
+                profile,
+                servicesByProvider.getOrDefault(profile.getId(), List.of()))));
     }
 
     @Transactional(readOnly = true)
@@ -161,9 +172,8 @@ public class AdminProviderService {
 
     private AdminProviderDetailResponse buildDetail(ProviderProfile profile) {
         UUID providerId = profile.getId();
-        List<ProviderServiceDto> services = providerServiceRepository.findByProviderId(providerId).stream()
-                .map(ProviderServiceDto::from)
-                .toList();
+        List<ProviderServiceDto> services = ProviderServiceDto.enrich(
+                providerServiceRepository.findByProviderId(providerId), catalogClient);
         List<ProviderDocumentDto> documents = providerDocumentRepository
                 .findByProviderIdOrderByCreatedAtDesc(providerId).stream()
                 .map(ProviderDocumentDto::from)

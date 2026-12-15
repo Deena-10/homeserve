@@ -1,5 +1,6 @@
 package com.homeserve.user.service;
 
+import com.homeserve.user.client.CatalogClient;
 import com.homeserve.user.dto.PageResponse;
 import com.homeserve.user.dto.ProviderAvailabilitySlotDto;
 import com.homeserve.user.dto.ProviderServiceDto;
@@ -30,7 +31,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +39,7 @@ public class PublicProviderService {
     private final ProviderProfileRepository providerProfileRepository;
     private final ProviderServiceRepository providerServiceRepository;
     private final ProviderAvailabilityRepository providerAvailabilityRepository;
+    private final CatalogClient catalogClient;
 
     @Transactional(readOnly = true)
     public PageResponse<PublicProviderSummaryResponse> searchApprovedProviders(
@@ -80,10 +81,8 @@ public class PublicProviderService {
         List<UUID> providerIds = profiles.getContent().stream().map(ProviderProfile::getId).toList();
         Map<UUID, List<ProviderServiceDto>> servicesByProvider = providerIds.isEmpty()
                 ? Map.of()
-                : providerServiceRepository.findByProviderIdIn(providerIds).stream()
-                        .collect(Collectors.groupingBy(
-                                ProviderService::getProviderId,
-                                Collectors.mapping(ProviderServiceDto::from, Collectors.toList())));
+                : ProviderServiceDto.enrichByProvider(
+                        providerServiceRepository.findByProviderIdIn(providerIds), catalogClient);
 
         Page<PublicProviderSummaryResponse> mapped = profiles.map(profile -> PublicProviderSummaryResponse.from(
                 profile,
@@ -96,9 +95,8 @@ public class PublicProviderService {
         ProviderProfile profile = providerProfileRepository
                 .findByIdAndVerificationStatus(id, VerificationStatus.APPROVED)
                 .orElseThrow(() -> new ResourceNotFoundException("Provider not found"));
-        List<ProviderServiceDto> services = providerServiceRepository.findByProviderId(id).stream()
-                .map(ProviderServiceDto::from)
-                .toList();
+        List<ProviderServiceDto> services = ProviderServiceDto.enrich(
+                providerServiceRepository.findByProviderId(id), catalogClient);
         List<ProviderAvailabilitySlotDto> availability = providerAvailabilityRepository
                 .findByProviderIdOrderByDayOfWeekAsc(id).stream()
                 .map(ProviderAvailabilitySlotDto::from)

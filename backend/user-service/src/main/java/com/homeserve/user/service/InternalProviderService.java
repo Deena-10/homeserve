@@ -1,6 +1,7 @@
 package com.homeserve.user.service;
 
 import com.homeserve.user.dto.InternalProviderResponse;
+import com.homeserve.user.dto.ProviderRatingSummaryResponse;
 import com.homeserve.user.entity.ProviderProfile;
 import com.homeserve.user.entity.ProviderService;
 import com.homeserve.user.exception.ResourceNotFoundException;
@@ -36,5 +37,22 @@ public class InternalProviderService {
                 profile.getVerificationStatus(),
                 profile.isOnline(),
                 offeredServiceIds);
+    }
+
+    @Transactional
+    public ProviderRatingSummaryResponse recordRating(UUID id, int rating) {
+        ProviderProfile profile = providerProfileRepository.findById(id)
+                .or(() -> providerProfileRepository.findByUserId(id))
+                .orElseThrow(() -> new ResourceNotFoundException("Provider not found"));
+        int updated = providerProfileRepository.recordRating(profile.getId(), rating);
+        if (updated == 0) {
+            throw new ResourceNotFoundException("Provider not found");
+        }
+        ProviderProfile refreshed = providerProfileRepository.findById(profile.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Provider not found"));
+        return new ProviderRatingSummaryResponse(
+                refreshed.getId(),
+                refreshed.getRatingAvg(),
+                refreshed.getRatingCount());
     }
 }

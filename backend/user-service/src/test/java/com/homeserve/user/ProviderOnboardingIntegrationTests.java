@@ -335,6 +335,29 @@ class ProviderOnboardingIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationStatus").value("APPROVED"))
                 .andExpect(jsonPath("$.offeredServiceIds[0]").value(serviceId.toString()));
+
+        // Internal rating updates ratingAvg and ratingCount accurately
+        mockMvc.perform(patch("/internal/providers/" + providerIdA + "/rating")
+                        .header("X-Internal-Api-Key", internalApiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\": 5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ratingAvg").value(5.0))
+                .andExpect(jsonPath("$.ratingCount").value(1));
+
+        mockMvc.perform(patch("/internal/providers/" + providerIdA + "/rating")
+                        .header("X-Internal-Api-Key", internalApiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\": 4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ratingAvg").value(4.5))
+                .andExpect(jsonPath("$.ratingCount").value(2));
+
+        mockMvc.perform(get("/api/providers")
+                        .param("serviceId", serviceId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].ratingAvg").value(4.5))
+                .andExpect(jsonPath("$.content[0].ratingCount").value(2));
     }
 
     @Test

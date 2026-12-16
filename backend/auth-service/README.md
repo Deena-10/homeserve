@@ -16,6 +16,7 @@ Authentication and account status service for HomeServe. Owns user login credent
 - `POST /api/auth/change-password` - Update BCrypt password and revoke active refresh tokens (authenticated)
 - `GET /api/admin/auth/users` - Paginated user search (`ADMIN` only)
 - `PATCH /api/admin/auth/users/{id}/status` - Block or activate user (`ADMIN` only; blocking revokes refresh tokens)
+- `GET /internal/users/{id}` - Lookup registered user name/email/phone for `booking-service` (`X-Internal-Api-Key`)
 
 ## Environment Variables
 

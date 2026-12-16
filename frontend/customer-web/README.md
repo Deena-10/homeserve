@@ -6,12 +6,15 @@ Customer-facing React web application for HomeServe (authentication, service dis
 
 ## Pages (current)
 
-- `/` - Public home with active service categories, search bar, featured services, and gateway health check
+- `/` - Public home with active service categories, search bar, featured services, recent completed services (signed-in customer), and gateway health check
 - `/services` - Public service list with category filter, keyword search, and pagination
-- `/services/:id` - Public service detail page showing service pricing and approved providers offering that service
+- `/services/:id` - Public service detail page with pricing, approved providers (including ratings), and customer booking creation form
+- `/bookings` - Customer bookings list with Upcoming, In progress, Completed, and Cancelled tabs (`CUSTOMER` role required)
+- `/bookings/:id` - Booking detail with completion OTP, status timeline, photo upload/download, cancel form, invoice link, and review rating form (`CUSTOMER` role required)
+- `/bookings/:id/invoice` - Printable invoice view with Print / Save as PDF (`CUSTOMER` role required)
 - `/login` - Customer sign-in
 - `/register` - Customer self-registration (`CUSTOMER` role)
-- `/profile` - Customer profile view/edit and saved addresses summary (`CUSTOMER` role required)
+- `/profile` - Customer profile view/edit, saved addresses summary, and recent services (`CUSTOMER` role required)
 - `/addresses` - Customer saved addresses list, add, edit, set default, and delete (`CUSTOMER` role required)
 
 ## Environment Variables

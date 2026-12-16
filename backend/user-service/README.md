@@ -22,7 +22,9 @@ User and provider profile service for HomeServe. Owns customer profiles, address
 - `GET /api/admin/providers`, `GET /api/admin/providers/{id}`, `GET /api/admin/providers/{id}/documents/{docId}/file`, `PATCH /api/admin/providers/{id}/verification` - Admin provider review (with resolved service names, `resubmitted` flag, and verification history timeline), document streaming, and verification decision (returns all `unmetRequirements` in `422`) (`ADMIN`)
 - `GET /api/providers`, `GET /api/providers/{id}` - Public search and detail for `APPROVED` providers only (with resolved service names)
 - `GET /internal/addresses/{id}?userId=<uuid>` - Internal address lookup for `booking-service` (`X-Internal-Api-Key`)
-- `GET /internal/providers/{id}` - Internal provider summary lookup (`X-Internal-Api-Key`)
+- `GET /internal/users/{id}` - Internal user profile lookup for `booking-service` (`X-Internal-Api-Key`)
+- `GET /internal/providers/{id}` - Internal provider summary lookup by profile ID or `userId` (`X-Internal-Api-Key`)
+- `PATCH /internal/providers/{id}/rating` - Internal rating average/count update for `booking-service` (`X-Internal-Api-Key`)
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)
 

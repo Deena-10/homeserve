@@ -28,9 +28,9 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 ### Configured Route Forwarding
 
 - `auth-service`: `/api/auth/**`, `/api/admin/auth/**`
-- `user-service`: `/api/users/**`, `/api/providers/**`, `/api/provider/profile/**`, `/api/provider/services/**`, `/api/provider/documents/**`, `/api/provider/availability/**`, `/api/provider/online/**`, `/api/admin/providers/**`
+- `user-service`: `/api/users/**`, `/api/providers/**`, `/api/provider/profile/**`, `/api/provider/services/**`, `/api/provider/documents/**`, `/api/provider/availability/**`, `/api/provider/verification/**`, `/api/provider/online/**`, `/api/admin/providers/**`
 - `catalog-service`: `/api/catalog/**`, `/api/admin/catalog/**`
-- `booking-service`: `/api/bookings/**`, `/api/provider/bookings/**`, `/api/provider/earnings/**`, `/api/admin/bookings/**`, `/api/admin/stats/**`
+- `booking-service`: `/api/bookings/**`, `/api/provider/bookings/**`, `/api/provider/reviews/**`, `/api/provider/earnings/**`, `/api/admin/bookings/**`, `/api/admin/stats/**`
 
 ## auth-service (`8081`)
 
@@ -50,6 +50,7 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 |---|---|---|---|---|
 | `GET` | `/api/admin/auth/users` | `ADMIN` | `?role=&status=&q=&page=0&size=20` | `200 PageResponse<UserSummaryResponse>` |
 | `PATCH` | `/api/admin/auth/users/{id}/status` | `ADMIN` | `{ status: ACTIVE \| BLOCKED }` | `200 UserSummaryResponse` |
+| `GET` | `/internal/users/{id}` | `INTERNAL_API_KEY` | Lookup registered user identity and phone for `booking-service` | `200 InternalUserResponse` |
 
 ## user-service (`8082`)
 
@@ -69,7 +70,9 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | Method | Path | Access | Request / Params | Response |
 |---|---|---|---|---|
 | `GET` | `/internal/addresses/{id}` | `INTERNAL_API_KEY` | `?userId=<uuid>`; returns `404` if address missing or owned by another user | `200 AddressResponse` |
-| `GET` | `/internal/providers/{id}` | `INTERNAL_API_KEY` | Provider lookup by profile ID | `200 InternalProviderResponse` |
+| `GET` | `/internal/users/{id}` | `INTERNAL_API_KEY` | Lookup user profile name/phone by user ID for `booking-service` | `200 UserProfileResponse` |
+| `GET` | `/internal/providers/{id}` | `INTERNAL_API_KEY` | Provider lookup by profile ID or `userId` | `200 InternalProviderResponse` |
+| `PATCH` | `/internal/providers/{id}/rating` | `INTERNAL_API_KEY` | `{ rating (1..5) }`; atomically recalculates `ratingAvg` and increments `ratingCount` | `200 ProviderRatingSummaryResponse` |
 
 ### Provider Onboarding Endpoints
 
@@ -132,6 +135,33 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 |---|---|---|---|---|
 | `GET` | `/internal/services` | `INTERNAL_API_KEY` | `?ids=<uuid1,uuid2>` (max 100 IDs); batch lookup returning `{ id, name, categoryName, active }` for `user-service` | `200 List<InternalServiceSummaryResponse>` |
 | `GET` | `/internal/services/{id}` | `INTERNAL_API_KEY` | Service lookup for `booking-service` and `user-service` | `200 ServiceResponse` |
+
+## booking-service (`8084`)
+
+### Customer & Participant Booking Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `POST` | `/api/bookings` | `CUSTOMER` | `{ serviceId, scheduledStart (future, <=60d), addressId, description }`; snapshots service, prices, customer, and address (`JSONB`), hashes 6-digit OTP | `201 BookingDetailResponse` (includes `completionOtp` for customer) |
+| `GET` | `/api/bookings/my` | `CUSTOMER` / `PROVIDER` | `?status=&page=0&size=20` (supports multiple `status` params) | `200 PageResponse<BookingSummaryResponse>` |
+| `GET` | `/api/bookings/{id}` | `CUSTOMER` / assigned `PROVIDER` / `ADMIN` | Returns full detail, address snapshot, images, and timeline (`completionOtp` shown to customer owner before completion only) | `200 BookingDetailResponse` |
+| `POST` | `/api/bookings/{id}/cancel` | `CUSTOMER` / assigned `PROVIDER` | `{ reason (3..500) }`; allowed before `IN_PROGRESS` | `200 BookingDetailResponse` |
+| `POST` | `/api/bookings/{id}/images` | `CUSTOMER` (owner) | `multipart/form-data`: `file` (PDF/JPEG/PNG by magic bytes, max 5 MB, max 5 photos per booking) | `201 BookingImageDto` |
+| `GET` | `/api/bookings/{id}/images/{imageId}/file` | participant / `ADMIN` | Streams photo bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
+| `GET` | `/api/bookings/{id}/invoice` | `CUSTOMER` owner / assigned `PROVIDER` | Immutable snapshot invoice (`HS-<year>-<6 digits>`, `paymentNote: Pay on service`) created on `COMPLETED` | `200 InvoiceResponse` |
+| `POST` | `/api/bookings/{id}/review` | `CUSTOMER` (owner) | `{ rating (1..5), comment? }`; allowed once on `COMPLETED` booking, calls `user-service` rating update | `201 ReviewDto` |
+| `GET` | `/api/bookings/{id}/review` | `CUSTOMER` / assigned `PROVIDER` | Read review for booking | `200 ReviewDto` |
+
+### Provider Fulfilment & Reviews Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/provider/bookings/requests` | `PROVIDER` (`APPROVED` + `online`) | `?page=0&size=20`; redacted customer first name + area only, matching offered services and city | `200 PageResponse<ProviderBookingRequestDto>` |
+| `POST` | `/api/provider/bookings/{id}/accept` | `PROVIDER` (`APPROVED` + `online`) | Atomic conditional accept + overlap check (`409` on race loss or time overlap) | `200 BookingDetailResponse` |
+| `POST` | `/api/provider/bookings/{id}/reject` | `PROVIDER` (`APPROVED` + `online`) | Records rejection (`booking_provider_rejections`), keeps booking `REQUESTED` for others | `204 No Content` |
+| `POST` | `/api/provider/bookings/{id}/status` | assigned `PROVIDER` | `{ status (PROVIDER_ON_THE_WAY \| IN_PROGRESS \| COMPLETED), otp?, note?, finalPrice? }`; `COMPLETED` requires valid OTP (max 5 attempts) and generates invoice | `200 BookingDetailResponse` |
+| `GET` | `/api/provider/bookings/recent-customers` | `PROVIDER` | `?page=0&size=20`; distinct customers from `COMPLETED` jobs (`name`, `city`, `lastServiceDate`, `completedJobsCount`) | `200 PageResponse<RecentCustomerDto>` |
+| `GET` | `/api/provider/reviews` | `PROVIDER` | `?page=0&size=20`; caller's customer reviews | `200 PageResponse<ReviewDto>` |
 
 ### Common Infrastructure Endpoints (all four backend services)
 

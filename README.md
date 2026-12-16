@@ -87,10 +87,10 @@ homeserve/
 
 ## Current Status
 
-Modules 0, 1, 2, 3, and 4 are complete on branch `restructure`.
+Modules 0 through 7 are complete on branch `restructure`.
 
-- Completed: Phase 0 foundation; Module 1 authentication, HS256 JWT + refresh token rotation, gateway JWT validation/header relay, and frontend auth flows across `customer-web`, `provider-web`, and `admin-web`; Module 2 lazy user profile creation, customer addresses with single default management, and `customer-web` profile/address pages; Module 3 service catalog with 7 seeded categories, sample services, public search/detail in `customer-web`, and admin category/service CRUD in `admin-web`; Module 4 provider onboarding, S3 document verification via `rustfs/rustfs:1.0.7`, admin provider verification in `admin-web`, and approved provider listings in `customer-web`.
-- Next: Module 5 booking creation.
+- Completed: Phase 0 foundation; Module 1 authentication, HS256 JWT + refresh token rotation, gateway JWT validation/header relay, and frontend auth flows across `customer-web`, `provider-web`, and `admin-web`; Module 2 lazy user profile creation, customer addresses with single default management, and `customer-web` profile/address pages; Module 3 service catalog with 7 seeded categories, sample services, public search/detail in `customer-web`, and admin category/service CRUD in `admin-web`; Module 4 provider onboarding, S3 document verification via `rustfs/rustfs:1.0.7`, admin provider verification in `admin-web`, and approved provider listings in `customer-web`; Module 5 booking creation in `booking-service` and `customer-web` with service/price/address snapshots, completion OTP hashing, cancel, problem photos, and recent services; Module 6 provider job fulfilment with redacted requests, atomic race-safe accept, overlap detection, OTP completion, scheduled request expiry, job history, and recent customers in `provider-web`; Module 7 immutable invoices with Print / Save as PDF, customer booking reviews, provider reviews view, and atomic provider rating aggregation.
+- Next: Module 8 admin operations and earnings.
 
 ## Local Development
 

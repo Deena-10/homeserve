@@ -24,3 +24,7 @@ Collection and environment template covering the REST endpoints for Modules 1 th
    - Optional rejection and resubmission flow: run **Admin - Reject Provider**, **Provider - Delete Document** / upload replacement `ID_PROOF`, then **Provider - Request Review Again (Resubmit)**.
    - Run **Admin - List Pending Providers**, **Admin - Get Provider Detail**, **Admin - Download Provider Document**, and **Admin - Approve Provider**.
    - Run **Provider - Toggle Online**, then **Public - Search Approved Providers** and **Public - Get Approved Provider Detail**.
+5. **5. Booking Creation, Fulfilment, Invoices and Reviews**:
+   - Run **Customer - Create Booking** (generates future `scheduledStart`, saves `bookingId` and `completionOtp`), optionally **Customer - Upload Booking Photo**, **Customer - My Bookings**, and **Get Booking Detail**.
+   - Run **Provider - List Open Requests**, **Provider - Accept Booking**, **Provider - Mark On The Way**, **Provider - Start Work**, and **Provider - Complete Job With OTP** (submits `{{completionOtp}}` and creates the invoice).
+   - Run **Get Booking Invoice**, **Customer - Submit Review**, **Provider - My Reviews**, and **Provider - Recent Customers**.

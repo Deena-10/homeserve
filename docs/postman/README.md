@@ -21,5 +21,6 @@ Collection and environment template covering the REST endpoints for Modules 1 th
 3. **3. Service Catalog**: Run **Public - List Categories** and **Public - Search Services** (saves `categoryId` and `serviceId` automatically), or use the **Admin** requests.
 4. **4. Provider Onboarding and Verification**:
    - Run **Provider - Create Profile** (saves `providerId`), **Provider - Configure Services**, **Provider - Upload Verification Document** (select a real PDF, JPEG, or PNG under 5 MB in the `file` multipart field; saves `documentId`), and **Provider - Configure Weekly Availability**.
+   - Optional rejection and resubmission flow: run **Admin - Reject Provider**, **Provider - Delete Document** / upload replacement `ID_PROOF`, then **Provider - Request Review Again (Resubmit)**.
    - Run **Admin - List Pending Providers**, **Admin - Get Provider Detail**, **Admin - Download Provider Document**, and **Admin - Approve Provider**.
    - Run **Provider - Toggle Online**, then **Public - Search Approved Providers** and **Public - Get Approved Provider Detail**.

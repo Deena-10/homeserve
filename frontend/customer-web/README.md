@@ -11,7 +11,7 @@ Customer-facing React web application for HomeServe (authentication, service dis
 - `/services/:id` - Public service detail page showing service pricing and approved providers offering that service
 - `/login` - Customer sign-in
 - `/register` - Customer self-registration (`CUSTOMER` role)
-- `/profile` - Customer profile view and edit (`CUSTOMER` role required)
+- `/profile` - Customer profile view/edit and saved addresses summary (`CUSTOMER` role required)
 - `/addresses` - Customer saved addresses list, add, edit, set default, and delete (`CUSTOMER` role required)
 
 ## Environment Variables

@@ -9,7 +9,7 @@ Reactive API Gateway for HomeServe built with Spring Cloud Gateway WebFlux. Vali
 
 - `GET /actuator/health` - Gateway health status (`UP`)
 - `/api/auth/**`, `/api/admin/auth/**` -> `auth-service`
-- `/api/users/**`, `/api/providers/**`, `/api/provider/profile/**`, `/api/provider/services/**`, `/api/provider/documents/**`, `/api/provider/availability/**`, `/api/provider/online/**`, `/api/admin/providers/**` -> `user-service`
+- `/api/users/**`, `/api/providers/**`, `/api/provider/profile/**`, `/api/provider/services/**`, `/api/provider/documents/**`, `/api/provider/availability/**`, `/api/provider/verification/**`, `/api/provider/online/**`, `/api/admin/providers/**` -> `user-service`
 - `/api/catalog/**`, `/api/admin/catalog/**` -> `catalog-service`
 - `/api/bookings/**`, `/api/provider/bookings/**`, `/api/provider/earnings/**`, `/api/admin/bookings/**`, `/api/admin/stats/**` -> `booking-service`
 

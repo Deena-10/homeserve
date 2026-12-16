@@ -82,15 +82,17 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `POST` | `/api/provider/documents` | `PROVIDER` | `multipart/form-data`: `docType` (`ID_PROOF` \| `ADDRESS_PROOF` \| `CERTIFICATE` \| `PHOTO`), `file` (PDF/JPEG/PNG by magic bytes, max 5 MB, max 10 docs) | `201 ProviderDocumentDto` |
 | `GET` | `/api/provider/documents` | `PROVIDER` | List own uploaded documents | `200 List<ProviderDocumentDto>` |
 | `GET` | `/api/provider/documents/{docId}/file` | `PROVIDER` (owner) | Streams document bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
-| `PUT` | `/api/provider/availability` | `PROVIDER` | `{ slots: [{ dayOfWeek (1..7), startTime, endTime }] }` | `200 List<ProviderAvailabilitySlotDto>` |
+| `DELETE` | `/api/provider/documents/{docId}` | `PROVIDER` (owner) | Delete own document (`PENDING` or `REJECTED` only; `409` if `APPROVED`/`SUSPENDED`) | `204 No Content` |
+| `PUT` | `/api/provider/availability` | `PROVIDER` | `{ slots: [{ dayOfWeek (1..7), startTime, endTime }] }` (`409` if `APPROVED`/`SUSPENDED`) | `200 List<ProviderAvailabilitySlotDto>` |
+| `POST` | `/api/provider/verification/resubmit` | `PROVIDER` | Resubmit after `REJECTED` (`422` `unmetRequirements` if incomplete, `409` `"Contact support"` if `SUSPENDED`) | `200 ProviderProfileResponse` |
 | `PATCH` | `/api/provider/online` | `PROVIDER` | `{ online }` (`422` until `verificationStatus == APPROVED`) | `200 ProviderProfileResponse` |
 
 ### Admin Provider Verification Endpoints
 
 | Method | Path | Access | Request / Params | Response |
 |---|---|---|---|---|
-| `GET` | `/api/admin/providers` | `ADMIN` | `?status=&page=0&size=20` | `200 PageResponse<AdminProviderSummaryResponse>` |
-| `GET` | `/api/admin/providers/{id}` | `ADMIN` | Full onboarding detail including services, documents, availability | `200 AdminProviderDetailResponse` |
+| `GET` | `/api/admin/providers` | `ADMIN` | `?status=&page=0&size=20` (includes `resubmitted` flag) | `200 PageResponse<AdminProviderSummaryResponse>` |
+| `GET` | `/api/admin/providers/{id}` | `ADMIN` | Full onboarding detail including services, documents, availability, and `verificationHistory` | `200 AdminProviderDetailResponse` |
 | `GET` | `/api/admin/providers/{id}/documents/{docId}/file` | `ADMIN` | Streams provider document bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
 | `PATCH` | `/api/admin/providers/{id}/verification` | `ADMIN` | `{ status (APPROVED \| REJECTED \| SUSPENDED), remarks? }`; `APPROVED` checks displayName, city, bio, >= 1 service, and >= 1 `ID_PROOF` document (`422` returns `unmetRequirements` list) | `200 AdminProviderDetailResponse` |
 

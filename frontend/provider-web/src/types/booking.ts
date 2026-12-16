@@ -99,3 +99,38 @@ export interface RecentCustomer {
   lastServiceDate: string;
   completedJobsCount: number;
 }
+
+export interface InvoiceLineItem {
+  serviceName: string;
+  priceType: string;
+  amount: number;
+}
+
+export interface InvoiceDto {
+  id: string;
+  bookingId: string;
+  invoiceNumber: string;
+  issuedAt: string;
+  customerId: string;
+  customerName: string;
+  providerId: string;
+  providerName: string;
+  lineItems: InvoiceLineItem[];
+  subtotal: number;
+  taxPercent: number;
+  taxAmount: number;
+  totalAmount: number;
+  paymentNote: string;
+}
+
+export interface ReviewDto {
+  id: string;
+  bookingId: string;
+  customerId: string;
+  customerName: string;
+  providerId: string;
+  serviceName: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}

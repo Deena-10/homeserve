@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ensureActiveSession, registerSessionExpiredHandler } from './lib/api';
 import { HomePage } from './pages/HomePage';
+import { InvoicePage } from './pages/InvoicePage';
 import { JobDetailPage } from './pages/JobDetailPage';
 import { JobHistoryPage } from './pages/JobHistoryPage';
 import { LoginPage } from './pages/LoginPage';
@@ -11,6 +12,7 @@ import { OnboardingPage } from './pages/OnboardingPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RecentCustomersPage } from './pages/RecentCustomersPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ReviewsPage } from './pages/ReviewsPage';
 
 const queryClient = new QueryClient();
 
@@ -71,6 +73,14 @@ export function App() {
             }
           />
           <Route
+            path="/jobs/:id/invoice"
+            element={
+              <ProtectedRoute allowedRole="PROVIDER">
+                <InvoicePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/history"
             element={
               <ProtectedRoute allowedRole="PROVIDER">
@@ -83,6 +93,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="PROVIDER">
                 <RecentCustomersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reviews"
+            element={
+              <ProtectedRoute allowedRole="PROVIDER">
+                <ReviewsPage />
               </ProtectedRoute>
             }
           />

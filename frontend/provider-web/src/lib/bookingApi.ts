@@ -3,9 +3,11 @@ import type {
   BookingDetail,
   BookingStatus,
   BookingSummary,
+  InvoiceDto,
   PageResponse,
   ProviderBookingRequest,
   RecentCustomer,
+  ReviewDto,
 } from '../types/booking';
 
 export async function fetchOpenBookingRequests(
@@ -105,6 +107,23 @@ export async function fetchRecentCustomers(
 ): Promise<PageResponse<RecentCustomer>> {
   const response = await apiClient.get<PageResponse<RecentCustomer>>(
     `/api/provider/bookings/recent-customers?page=${page}&size=${size}`,
+  );
+  return response.data;
+}
+
+export async function fetchJobInvoice(bookingId: string): Promise<InvoiceDto> {
+  const response = await apiClient.get<InvoiceDto>(
+    `/api/bookings/${bookingId}/invoice`,
+  );
+  return response.data;
+}
+
+export async function fetchMyReviews(
+  page = 0,
+  size = 20,
+): Promise<PageResponse<ReviewDto>> {
+  const response = await apiClient.get<PageResponse<ReviewDto>>(
+    `/api/provider/reviews?page=${page}&size=${size}`,
   );
   return response.data;
 }

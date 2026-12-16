@@ -3,6 +3,7 @@ package com.homeserve.user.service;
 import com.homeserve.user.dto.UpdateProfileRequest;
 import com.homeserve.user.dto.UserProfileResponse;
 import com.homeserve.user.entity.UserProfile;
+import com.homeserve.user.exception.ResourceNotFoundException;
 import com.homeserve.user.repository.UserProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -108,5 +110,22 @@ class UserProfileServiceTest {
         assertThat(updated.name()).isEqualTo("New Name");
         assertThat(updated.phone()).isEqualTo("9876543210");
         assertThat(updated.photoUrl()).isEqualTo("https://cdn.example.com/p.jpg");
+    }
+
+    @Test
+    void internalUserLookupReturnsProfileOrThrowsNotFound() {
+        UUID userId = UUID.randomUUID();
+        UserProfile existing = new UserProfile(userId, "Divya", "divya@example.com");
+        existing.setPhone("9876500001");
+        when(userProfileRepository.findById(userId)).thenReturn(Optional.of(existing));
+
+        UserProfileResponse found = userProfileService.getInternalUser(userId);
+        assertThat(found.name()).isEqualTo("Divya");
+        assertThat(found.phone()).isEqualTo("9876500001");
+
+        UUID missing = UUID.randomUUID();
+        when(userProfileRepository.findById(missing)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> userProfileService.getInternalUser(missing))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

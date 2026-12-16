@@ -187,6 +187,12 @@ class AuthIntegrationTests {
         mockMvc.perform(get("/internal/anything")
                         .header("X-Internal-Api-Key", "wrong-key"))
                 .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/internal/users/{id}", userId)
+                        .header("X-Internal-Api-Key", internalApiKey))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Ravi Kumar"))
+                .andExpect(jsonPath("$.phone").value("9876543211"));
     }
 
     @Test

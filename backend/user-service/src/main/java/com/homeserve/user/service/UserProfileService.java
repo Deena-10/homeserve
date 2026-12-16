@@ -52,6 +52,13 @@ public class UserProfileService {
         return UserProfileResponse.from(userProfileRepository.saveAndFlush(profile));
     }
 
+    @Transactional(readOnly = true)
+    public UserProfileResponse getInternalUser(UUID userId) {
+        return userProfileRepository.findById(userId)
+                .map(UserProfileResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("User profile not found"));
+    }
+
     public static UUID parseUserId(Jwt jwt) {
         try {
             return UUID.fromString(jwt.getSubject());

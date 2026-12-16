@@ -163,4 +163,90 @@ describe('BookingDetailPage', () => {
     });
     expect(await screen.findByText('Booking cancelled.')).toBeInTheDocument();
   });
+
+  it('allows customer to rate a completed booking once and displays saved review', async () => {
+    vi.spyOn(bookingApi, 'fetchBookingDetail').mockResolvedValue({
+      id: 'bk-done',
+      customerId: 'u-1',
+      customerName: 'Asha',
+      customerPhone: '9000000001',
+      providerId: 'prov-1',
+      providerName: 'Karthik Home Care',
+      serviceId: 'svc-1',
+      serviceName: 'Split AC Checkup',
+      categoryName: 'AC Repair',
+      priceType: 'FIXED',
+      estimatedPrice: 599,
+      finalPrice: 599,
+      scheduledStart: '2026-12-10T10:00:00Z',
+      scheduledEnd: '2026-12-10T11:00:00Z',
+      city: 'Coimbatore',
+      addressSnapshot: {
+        id: 'addr-1',
+        label: 'Home',
+        line1: '12 RS Puram',
+        line2: null,
+        city: 'Coimbatore',
+        state: 'Tamil Nadu',
+        pincode: '641002',
+        latitude: null,
+        longitude: null,
+      },
+      problemDescription: 'Split AC checkup',
+      status: 'COMPLETED',
+      cancelReason: null,
+      completionOtp: null,
+      images: [],
+      history: [],
+      createdAt: '2026-12-09T10:00:00Z',
+      updatedAt: '2026-12-10T11:00:00Z',
+    });
+    vi.spyOn(bookingApi, 'fetchBookingReview').mockRejectedValue(
+      new Error('404'),
+    );
+    const submitSpy = vi
+      .spyOn(bookingApi, 'submitBookingReview')
+      .mockResolvedValue({
+        id: 'rev-1',
+        bookingId: 'bk-done',
+        customerId: 'u-1',
+        customerName: 'Asha',
+        providerId: 'prov-1',
+        serviceName: 'Split AC Checkup',
+        rating: 5,
+        comment: 'Great service!',
+        createdAt: '2026-12-10T12:00:00Z',
+      });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/bookings/bk-done']}>
+          <Routes>
+            <Route path="/bookings/:id" element={<BookingDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Rate this service' }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(await screen.findByLabelText('Comment (optional)'), {
+      target: { value: 'Great service!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+
+    await waitFor(() => {
+      expect(submitSpy).toHaveBeenCalledWith('bk-done', {
+        rating: 5,
+        comment: 'Great service!',
+      });
+    });
+    expect(await screen.findByText('Rating: 5 / 5')).toBeInTheDocument();
+  });
 });

@@ -6,6 +6,8 @@ import type {
   BookingStatus,
   BookingSummary,
   CreateBookingPayload,
+  InvoiceDto,
+  ReviewDto,
 } from '../types/booking';
 
 export async function createBooking(
@@ -84,4 +86,33 @@ export async function downloadBookingImage(
   link.click();
   link.remove();
   window.URL.revokeObjectURL(url);
+}
+
+export async function fetchBookingInvoice(
+  bookingId: string,
+): Promise<InvoiceDto> {
+  const response = await apiClient.get<InvoiceDto>(
+    `/api/bookings/${bookingId}/invoice`,
+  );
+  return response.data;
+}
+
+export async function fetchBookingReview(
+  bookingId: string,
+): Promise<ReviewDto> {
+  const response = await apiClient.get<ReviewDto>(
+    `/api/bookings/${bookingId}/review`,
+  );
+  return response.data;
+}
+
+export async function submitBookingReview(
+  bookingId: string,
+  payload: { rating: number; comment?: string },
+): Promise<ReviewDto> {
+  const response = await apiClient.post<ReviewDto>(
+    `/api/bookings/${bookingId}/review`,
+    payload,
+  );
+  return response.data;
 }

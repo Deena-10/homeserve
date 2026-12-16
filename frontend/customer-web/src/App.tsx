@@ -7,6 +7,7 @@ import { AddressesPage } from './pages/AddressesPage';
 import { BookingDetailPage } from './pages/BookingDetailPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { HomePage } from './pages/HomePage';
+import { InvoicePage } from './pages/InvoicePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -55,6 +56,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="CUSTOMER">
                 <BookingDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings/:id/invoice"
+            element={
+              <ProtectedRoute allowedRole="CUSTOMER">
+                <InvoicePage />
               </ProtectedRoute>
             }
           />

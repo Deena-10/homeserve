@@ -73,12 +73,20 @@ export function RecentServicesSection() {
                   {new Date(item.scheduledStart).toLocaleString()}
                 </p>
               </div>
-              <Link
-                to={`/bookings/${item.id}`}
-                className="font-medium text-slate-900 underline hover:text-slate-700"
-              >
-                Details
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link
+                  to={`/bookings/${item.id}/invoice`}
+                  className="font-medium text-slate-700 underline hover:text-slate-900"
+                >
+                  Invoice
+                </Link>
+                <Link
+                  to={`/bookings/${item.id}`}
+                  className="font-medium text-slate-900 underline hover:text-slate-700"
+                >
+                  Details
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

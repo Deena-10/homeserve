@@ -10,6 +10,8 @@ import {
   cancelBooking,
   downloadBookingImage,
   fetchBookingDetail,
+  fetchBookingReview,
+  submitBookingReview,
   uploadBookingImage,
 } from '../lib/bookingApi';
 
@@ -21,7 +23,20 @@ const cancelSchema = z.object({
     .max(500, 'Reason must be at most 500 characters'),
 });
 
+const reviewSchema = z.object({
+  rating: z
+    .number()
+    .int()
+    .min(1, 'Rating must be between 1 and 5')
+    .max(5, 'Rating must be between 1 and 5'),
+  comment: z
+    .string()
+    .trim()
+    .max(1000, 'Comment must be at most 1000 characters'),
+});
+
 type CancelFormValues = z.infer<typeof cancelSchema>;
+type ReviewFormValues = z.infer<typeof reviewSchema>;
 
 export function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -40,6 +55,43 @@ export function BookingDetailPage() {
     queryFn: () => fetchBookingDetail(id ?? ''),
     enabled: Boolean(id),
     retry: false,
+  });
+
+  const isCompleted = booking?.status === 'COMPLETED';
+
+  const { data: review, isLoading: reviewLoading } = useQuery({
+    queryKey: ['booking-review', id],
+    queryFn: () => fetchBookingReview(id ?? ''),
+    enabled: Boolean(id && isCompleted),
+    retry: false,
+  });
+
+  const reviewForm = useForm<ReviewFormValues>({
+    resolver: zodResolver(reviewSchema),
+    defaultValues: { rating: 5, comment: '' },
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: (values: ReviewFormValues) =>
+      submitBookingReview(id ?? '', {
+        rating: values.rating,
+        comment: values.comment || undefined,
+      }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['booking-review', id], saved);
+      void queryClient.invalidateQueries({
+        queryKey: ['public-service-providers'],
+      });
+      setActionError(null);
+      setActionMessage('Thank you for your review.');
+      reviewForm.reset({ rating: 5, comment: '' });
+    },
+    onError: (err) => {
+      setActionMessage(null);
+      setActionError(
+        extractApiErrorMessage(err, 'Unable to submit review right now.'),
+      );
+    },
   });
 
   const {
@@ -273,6 +325,89 @@ export function BookingDetailPage() {
                 </div>
               )}
             </section>
+
+            {booking.status === 'COMPLETED' && (
+              <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-base font-semibold text-slate-900">
+                  {review ? 'Your Rating' : 'Rate this service'}
+                </h2>
+                {review ? (
+                  <div className="mt-3 space-y-1 text-sm">
+                    <p className="font-semibold text-slate-900">
+                      Rating: {review.rating} / 5
+                    </p>
+                    {review.comment && (
+                      <p className="text-slate-700">{review.comment}</p>
+                    )}
+                    <p className="text-xs text-slate-500">
+                      Submitted {new Date(review.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                ) : reviewLoading ? (
+                  <p className="mt-2 text-xs text-slate-600">
+                    Checking review status...
+                  </p>
+                ) : (
+                  <form
+                    onSubmit={reviewForm.handleSubmit((values) =>
+                      reviewMutation.mutate(values),
+                    )}
+                    className="mt-3 space-y-3"
+                  >
+                    <div>
+                      <label
+                        htmlFor="review-rating"
+                        className="block text-xs font-medium text-slate-700"
+                      >
+                        Rating (1 to 5 stars)
+                      </label>
+                      <select
+                        id="review-rating"
+                        {...reviewForm.register('rating', {
+                          valueAsNumber: true,
+                        })}
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                      >
+                        <option value={5}>5 stars - Excellent</option>
+                        <option value={4}>4 stars - Good</option>
+                        <option value={3}>3 stars - Average</option>
+                        <option value={2}>2 stars - Fair</option>
+                        <option value={1}>1 star - Poor</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="review-comment"
+                        className="block text-xs font-medium text-slate-700"
+                      >
+                        Comment (optional)
+                      </label>
+                      <textarea
+                        id="review-comment"
+                        rows={3}
+                        placeholder="Share feedback on punctuality and service quality..."
+                        {...reviewForm.register('comment')}
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                      />
+                      {reviewForm.formState.errors.comment && (
+                        <p className="mt-1 text-xs text-red-600">
+                          {reviewForm.formState.errors.comment.message}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={reviewMutation.isPending}
+                      className="rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+                    >
+                      {reviewMutation.isPending
+                        ? 'Submitting...'
+                        : 'Submit review'}
+                    </button>
+                  </form>
+                )}
+              </section>
+            )}
 
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-base font-semibold text-slate-900">

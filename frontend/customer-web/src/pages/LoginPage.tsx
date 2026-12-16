@@ -23,6 +23,10 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export function LoginPage() {
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
+  const sessionMessage = useAuthStore((state) => state.sessionMessage);
+  const clearSessionMessage = useAuthStore(
+    (state) => state.clearSessionMessage,
+  );
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -35,6 +39,7 @@ export function LoginPage() {
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
+    clearSessionMessage();
     try {
       const response = await login(values);
       if (response.user.role !== 'CUSTOMER') {
@@ -55,6 +60,15 @@ export function LoginPage() {
           HomeServe Customer
         </p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">Sign in</h1>
+
+        {sessionMessage && (
+          <p
+            role="alert"
+            className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            {sessionMessage}
+          </p>
+        )}
 
         <form
           onSubmit={(e) => {

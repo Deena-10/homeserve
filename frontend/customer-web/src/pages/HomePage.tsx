@@ -12,7 +12,8 @@ import { useAuthStore } from '../store/authStore';
 
 export function HomePage() {
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
+  const { user, accessToken, refreshToken } = useAuthStore();
+  const hasSession = Boolean(user && accessToken && refreshToken);
   const [searchQuery, setSearchQuery] = useState('');
 
   const {
@@ -166,7 +167,7 @@ export function HomePage() {
             </section>
           )}
 
-        {user && (
+        {hasSession && user && (
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-sm font-semibold text-slate-800">
               Signed-in Account

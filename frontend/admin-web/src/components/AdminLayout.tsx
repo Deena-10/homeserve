@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ensureActiveSession } from '../lib/api';
 import { logoutSession } from '../lib/authApi';
 import { useAuthStore } from '../store/authStore';
 
@@ -10,8 +12,23 @@ interface AdminLayoutProps {
 export function AdminLayout({ children }: AdminLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, refreshToken, clearSession } = useAuthStore();
+  const queryClient = useQueryClient();
+  const {
+    user,
+    refreshToken,
+    transientAuthError,
+    setTransientAuthError,
+    clearSession,
+  } = useAuthStore();
   const [signingOut, setSigningOut] = useState(false);
+
+  const handleRetrySession = async () => {
+    setTransientAuthError(null);
+    const ok = await ensureActiveSession();
+    if (ok) {
+      await queryClient.invalidateQueries();
+    }
+  };
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -79,7 +96,26 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        {transientAuthError && (
+          <div
+            role="alert"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            <span>{transientAuthError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                void handleRetrySession();
+              }}
+              className="rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

@@ -1,7 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as userApi from '../lib/userApi';
 import { useAuthStore } from '../store/authStore';
 import { ProfilePage } from './ProfilePage';
@@ -38,7 +44,12 @@ describe('ProfilePage', () => {
     });
   });
 
+  afterEach(() => {
+    cleanup();
+  });
+
   it('loads profile and validates phone format before saving', async () => {
+    vi.spyOn(userApi, 'fetchMyAddresses').mockResolvedValue([]);
     vi.spyOn(userApi, 'fetchMyProfile').mockResolvedValue({
       id: 'u-1',
       name: 'Asha',
@@ -84,5 +95,51 @@ describe('ProfilePage', () => {
       photoUrl: null,
     });
     expect(await screen.findByText('Profile saved.')).toBeInTheDocument();
+  });
+
+  it('shows customer nav links, Logout button, and saved addresses summary', async () => {
+    vi.spyOn(userApi, 'fetchMyProfile').mockResolvedValue({
+      id: 'u-1',
+      name: 'Asha',
+      email: 'asha@example.com',
+      phone: '9876543210',
+      photoUrl: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+    vi.spyOn(userApi, 'fetchMyAddresses').mockResolvedValue([
+      {
+        id: 'addr-1',
+        userId: 'u-1',
+        label: 'Home',
+        line1: '12 RS Puram',
+        line2: null,
+        city: 'Coimbatore',
+        state: 'Tamil Nadu',
+        pincode: '641002',
+        latitude: null,
+        longitude: null,
+        isDefault: true,
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ]);
+
+    renderProfilePage();
+
+    const nav = screen.getByRole('navigation', { name: 'Customer' });
+    expect(nav).toHaveTextContent('Home');
+    expect(nav).toHaveTextContent('Services');
+    expect(nav).toHaveTextContent('Profile');
+    expect(nav).toHaveTextContent('Addresses');
+    expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+
+    expect(await screen.findByText('1 saved address')).toBeInTheDocument();
+    expect(screen.getByText('Default')).toBeInTheDocument();
+    expect(
+      screen.getByText('12 RS Puram, Coimbatore, Tamil Nadu 641002'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Manage addresses' }),
+    ).toHaveAttribute('href', '/addresses');
   });
 });

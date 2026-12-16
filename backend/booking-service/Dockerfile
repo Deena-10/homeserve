@@ -3,10 +3,10 @@ WORKDIR /app
 
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw dependency:go-offline -B
+RUN --mount=type=cache,target=/root/.m2 sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw dependency:go-offline -B -Dmaven.artifact.threads=2
 
 COPY src src
-RUN ./mvnw package -DskipTests -B
+RUN --mount=type=cache,target=/root/.m2 ./mvnw package -DskipTests -B -Dmaven.artifact.threads=2
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app

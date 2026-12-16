@@ -3,6 +3,10 @@ spring:
     name: booking-service
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/${POSTGRES_DB:homeserve}
     username: ${POSTGRES_USER:homeserve}
@@ -37,3 +41,30 @@ app:
     secret: ${JWT_SECRET}
     issuer: homeserve-auth
   internal-api-key: ${INTERNAL_API_KEY}
+  catalog:
+    base-url: ${CATALOG_SERVICE_URL}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 3000
+  user:
+    base-url: ${USER_SERVICE_URL}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 3000
+  auth:
+    base-url: ${AUTH_SERVICE_URL}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 3000
+  storage:
+    provider: ${STORAGE_PROVIDER:s3}
+    endpoint: ${STORAGE_ENDPOINT}
+    bucket: ${STORAGE_BUCKET}
+    access-key: ${STORAGE_ACCESS_KEY}
+    secret-key: ${STORAGE_SECRET_KEY}
+    region: ${STORAGE_REGION:us-east-1}
+  booking:
+    max-images: ${BOOKING_MAX_IMAGES:5}
+    max-file-bytes: ${BOOKING_MAX_FILE_BYTES:5242880}
+    otp-secret: ${OTP_SECRET:${app.jwt.secret}}
+    otp-max-attempts: ${BOOKING_OTP_MAX_ATTEMPTS:5}
+    request-expiry-minutes: ${BOOKING_REQUEST_EXPIRY_MINUTES:60}
+    expiry-check-interval-ms: ${BOOKING_EXPIRY_CHECK_INTERVAL_MS:60000}
+    tax-percent: ${BOOKING_TAX_PERCENT:0}

@@ -26,6 +26,7 @@ public record AdminProviderDetailResponse(
         List<ProviderServiceDto> services,
         List<ProviderDocumentDto> documents,
         List<ProviderAvailabilitySlotDto> availability,
+        List<ProviderVerificationEventDto> verificationHistory,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -33,7 +34,8 @@ public record AdminProviderDetailResponse(
             ProviderProfile profile,
             List<ProviderServiceDto> services,
             List<ProviderDocumentDto> documents,
-            List<ProviderAvailabilitySlotDto> availability) {
+            List<ProviderAvailabilitySlotDto> availability,
+            List<ProviderVerificationEventDto> verificationHistory) {
         return new AdminProviderDetailResponse(
                 profile.getId(),
                 profile.getUserId(),
@@ -52,6 +54,7 @@ public record AdminProviderDetailResponse(
                 services,
                 documents,
                 availability,
+                verificationHistory,
                 profile.getCreatedAt(),
                 profile.getUpdatedAt()
         );

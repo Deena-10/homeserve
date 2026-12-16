@@ -14,6 +14,7 @@ public record AdminProviderSummaryResponse(
         String city,
         int experienceYears,
         VerificationStatus verificationStatus,
+        boolean resubmitted,
         boolean online,
         BigDecimal ratingAvg,
         int ratingCount,
@@ -23,6 +24,7 @@ public record AdminProviderSummaryResponse(
 ) {
     public static AdminProviderSummaryResponse from(
             ProviderProfile profile,
+            boolean resubmitted,
             List<ProviderServiceDto> services) {
         return new AdminProviderSummaryResponse(
                 profile.getId(),
@@ -30,6 +32,7 @@ public record AdminProviderSummaryResponse(
                 profile.getCity(),
                 profile.getExperienceYears(),
                 profile.getVerificationStatus(),
+                resubmitted,
                 profile.isOnline(),
                 profile.getRatingAvg(),
                 profile.getRatingCount(),

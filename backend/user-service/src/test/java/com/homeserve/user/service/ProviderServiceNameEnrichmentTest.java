@@ -8,6 +8,7 @@ import com.homeserve.user.repository.ProviderAvailabilityRepository;
 import com.homeserve.user.repository.ProviderDocumentRepository;
 import com.homeserve.user.repository.ProviderProfileRepository;
 import com.homeserve.user.repository.ProviderServiceRepository;
+import com.homeserve.user.repository.ProviderVerificationEventRepository;
 import com.homeserve.user.storage.DocumentStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,8 @@ class ProviderServiceNameEnrichmentTest {
     @Mock
     private ProviderAvailabilityRepository providerAvailabilityRepository;
     @Mock
+    private ProviderVerificationEventRepository providerVerificationEventRepository;
+    @Mock
     private UserProfileService userProfileService;
     @Mock
     private CatalogClient catalogClient;
@@ -55,6 +58,8 @@ class ProviderServiceNameEnrichmentTest {
                 providerServiceRepository,
                 providerDocumentRepository,
                 providerAvailabilityRepository,
+                providerVerificationEventRepository,
+                new ProviderVerificationValidator(providerServiceRepository, providerDocumentRepository),
                 userProfileService,
                 catalogClient,
                 documentStorage,

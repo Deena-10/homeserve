@@ -19,6 +19,8 @@ public record ProviderProfileResponse(
         Double longitude,
         VerificationStatus verificationStatus,
         String reviewRemarks,
+        String latestRejectionRemarks,
+        boolean canResubmit,
         Instant reviewedAt,
         BigDecimal ratingAvg,
         int ratingCount,
@@ -31,6 +33,7 @@ public record ProviderProfileResponse(
 ) {
     public static ProviderProfileResponse from(
             ProviderProfile profile,
+            String latestRejectionRemarks,
             List<ProviderServiceDto> services,
             List<ProviderDocumentDto> documents,
             List<ProviderAvailabilitySlotDto> availability) {
@@ -45,6 +48,8 @@ public record ProviderProfileResponse(
                 profile.getLongitude(),
                 profile.getVerificationStatus(),
                 profile.getReviewRemarks(),
+                latestRejectionRemarks,
+                profile.getVerificationStatus() == VerificationStatus.REJECTED,
                 profile.getReviewedAt(),
                 profile.getRatingAvg(),
                 profile.getRatingCount(),

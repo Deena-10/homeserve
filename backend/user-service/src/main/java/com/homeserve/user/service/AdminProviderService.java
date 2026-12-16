@@ -7,11 +7,12 @@ import com.homeserve.user.dto.PageResponse;
 import com.homeserve.user.dto.ProviderAvailabilitySlotDto;
 import com.homeserve.user.dto.ProviderDocumentDto;
 import com.homeserve.user.dto.ProviderServiceDto;
+import com.homeserve.user.dto.ProviderVerificationEventDto;
 import com.homeserve.user.dto.VerifyProviderRequest;
 import com.homeserve.user.entity.DocumentStatus;
-import com.homeserve.user.entity.DocumentType;
 import com.homeserve.user.entity.ProviderDocument;
 import com.homeserve.user.entity.ProviderProfile;
+import com.homeserve.user.entity.ProviderVerificationEvent;
 import com.homeserve.user.entity.VerificationStatus;
 import com.homeserve.user.exception.ApiException;
 import com.homeserve.user.exception.ResourceNotFoundException;
@@ -19,9 +20,9 @@ import com.homeserve.user.repository.ProviderAvailabilityRepository;
 import com.homeserve.user.repository.ProviderDocumentRepository;
 import com.homeserve.user.repository.ProviderProfileRepository;
 import com.homeserve.user.repository.ProviderServiceRepository;
+import com.homeserve.user.repository.ProviderVerificationEventRepository;
 import com.homeserve.user.storage.DocumentStorage;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -31,12 +32,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminProviderService {
@@ -45,6 +45,8 @@ public class AdminProviderService {
     private final ProviderServiceRepository providerServiceRepository;
     private final ProviderDocumentRepository providerDocumentRepository;
     private final ProviderAvailabilityRepository providerAvailabilityRepository;
+    private final ProviderVerificationEventRepository providerVerificationEventRepository;
+    private final ProviderVerificationValidator providerVerificationValidator;
     private final DocumentStorage documentStorage;
     private final CatalogClient catalogClient;
 
@@ -66,9 +68,14 @@ public class AdminProviderService {
                 ? Map.of()
                 : ProviderServiceDto.enrichByProvider(
                         providerServiceRepository.findByProviderIdIn(providerIds), catalogClient);
+        Set<UUID> resubmittedIds = providerIds.isEmpty()
+                ? Set.of()
+                : providerVerificationEventRepository.findResubmittedProviderIds(providerIds);
 
         return PageResponse.from(result.map(profile -> AdminProviderSummaryResponse.from(
                 profile,
+                profile.getVerificationStatus() == VerificationStatus.PENDING
+                        && resubmittedIds.contains(profile.getId()),
                 servicesByProvider.getOrDefault(profile.getId(), List.of()))));
     }
 
@@ -114,8 +121,9 @@ public class AdminProviderService {
                     "Remarks are required when rejecting or suspending a provider");
         }
 
+        VerificationStatus previousStatus = profile.getVerificationStatus();
         if (targetStatus == VerificationStatus.APPROVED) {
-            validateReadyForApproval(profile);
+            providerVerificationValidator.validateCompleteForApproval(profile);
         } else {
             profile.setOnline(false);
         }
@@ -126,6 +134,8 @@ public class AdminProviderService {
         profile.setReviewedAt(now);
         profile.setReviewRemarks(request.remarks());
         ProviderProfile saved = providerProfileRepository.saveAndFlush(profile);
+        providerVerificationEventRepository.saveAndFlush(new ProviderVerificationEvent(
+                saved.getId(), previousStatus, targetStatus, reviewerId, request.remarks()));
 
         List<ProviderDocument> docs = providerDocumentRepository.findByProviderIdOrderByCreatedAtDesc(providerId);
         DocumentStatus docTarget = targetStatus == VerificationStatus.APPROVED
@@ -144,32 +154,6 @@ public class AdminProviderService {
         return buildDetail(saved);
     }
 
-    private void validateReadyForApproval(ProviderProfile profile) {
-        List<String> unmet = new ArrayList<>();
-        if (profile.getDisplayName() == null || profile.getDisplayName().isBlank()) {
-            unmet.add("Display name is required before approval");
-        }
-        if (profile.getCity() == null || profile.getCity().isBlank()) {
-            unmet.add("City is required before approval");
-        }
-        if (profile.getBio() == null || profile.getBio().isBlank()) {
-            unmet.add("Bio is required before approval");
-        }
-        if (providerServiceRepository.findByProviderId(profile.getId()).isEmpty()) {
-            unmet.add("At least one offered service is required before approval");
-        }
-        if (!providerDocumentRepository.existsByProviderIdAndDocType(profile.getId(), DocumentType.ID_PROOF)) {
-            unmet.add("At least one ID_PROOF document is required before approval");
-        }
-        if (!unmet.isEmpty()) {
-            log.warn("Provider {} failed approval checklist: {}", profile.getId(), unmet);
-            String message = unmet.size() == 1
-                    ? unmet.get(0)
-                    : "Provider onboarding is incomplete: " + String.join("; ", unmet);
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PROFILE_INCOMPLETE", message, unmet);
-        }
-    }
-
     private AdminProviderDetailResponse buildDetail(ProviderProfile profile) {
         UUID providerId = profile.getId();
         List<ProviderServiceDto> services = ProviderServiceDto.enrich(
@@ -182,6 +166,10 @@ public class AdminProviderService {
                 .findByProviderIdOrderByDayOfWeekAsc(providerId).stream()
                 .map(ProviderAvailabilitySlotDto::from)
                 .toList();
-        return AdminProviderDetailResponse.from(profile, services, documents, availability);
+        List<ProviderVerificationEventDto> history = providerVerificationEventRepository
+                .findByProviderIdOrderByCreatedAtAsc(providerId).stream()
+                .map(ProviderVerificationEventDto::from)
+                .toList();
+        return AdminProviderDetailResponse.from(profile, services, documents, availability, history);
     }
 }

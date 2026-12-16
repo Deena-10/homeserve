@@ -14,6 +14,7 @@ import com.homeserve.user.entity.ProviderAvailability;
 import com.homeserve.user.entity.ProviderDocument;
 import com.homeserve.user.entity.ProviderProfile;
 import com.homeserve.user.entity.ProviderService;
+import com.homeserve.user.entity.ProviderVerificationEvent;
 import com.homeserve.user.entity.VerificationStatus;
 import com.homeserve.user.exception.ApiException;
 import com.homeserve.user.exception.ResourceNotFoundException;
@@ -21,6 +22,7 @@ import com.homeserve.user.repository.ProviderAvailabilityRepository;
 import com.homeserve.user.repository.ProviderDocumentRepository;
 import com.homeserve.user.repository.ProviderProfileRepository;
 import com.homeserve.user.repository.ProviderServiceRepository;
+import com.homeserve.user.repository.ProviderVerificationEventRepository;
 import com.homeserve.user.storage.DocumentStorage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -44,6 +46,8 @@ public class ProviderOnboardingService {
     private final ProviderServiceRepository providerServiceRepository;
     private final ProviderDocumentRepository providerDocumentRepository;
     private final ProviderAvailabilityRepository providerAvailabilityRepository;
+    private final ProviderVerificationEventRepository providerVerificationEventRepository;
+    private final ProviderVerificationValidator providerVerificationValidator;
     private final UserProfileService userProfileService;
     private final CatalogClient catalogClient;
     private final DocumentStorage documentStorage;
@@ -55,6 +59,8 @@ public class ProviderOnboardingService {
             ProviderServiceRepository providerServiceRepository,
             ProviderDocumentRepository providerDocumentRepository,
             ProviderAvailabilityRepository providerAvailabilityRepository,
+            ProviderVerificationEventRepository providerVerificationEventRepository,
+            ProviderVerificationValidator providerVerificationValidator,
             UserProfileService userProfileService,
             CatalogClient catalogClient,
             DocumentStorage documentStorage,
@@ -64,6 +70,8 @@ public class ProviderOnboardingService {
         this.providerServiceRepository = providerServiceRepository;
         this.providerDocumentRepository = providerDocumentRepository;
         this.providerAvailabilityRepository = providerAvailabilityRepository;
+        this.providerVerificationEventRepository = providerVerificationEventRepository;
+        this.providerVerificationValidator = providerVerificationValidator;
         this.userProfileService = userProfileService;
         this.catalogClient = catalogClient;
         this.documentStorage = documentStorage;
@@ -93,12 +101,16 @@ public class ProviderOnboardingService {
                 request.serviceRadiusKm(),
                 request.latitude(),
                 request.longitude());
-        return buildProfileResponse(providerProfileRepository.saveAndFlush(profile));
+        ProviderProfile saved = providerProfileRepository.saveAndFlush(profile);
+        providerVerificationEventRepository.saveAndFlush(new ProviderVerificationEvent(
+                saved.getId(), null, VerificationStatus.PENDING, userId, null));
+        return buildProfileResponse(saved);
     }
 
     @Transactional
     public ProviderProfileResponse updateProfile(UUID userId, ProviderProfileRequest request) {
         ProviderProfile profile = requireProfile(userId);
+        requireEditableForOnboarding(profile);
         profile.setDisplayName(request.displayName());
         profile.setBio(request.bio());
         profile.setExperienceYears(request.experienceYears());
@@ -112,6 +124,7 @@ public class ProviderOnboardingService {
     @Transactional
     public List<ProviderServiceDto> updateServices(UUID userId, ProviderServicesRequest request) {
         ProviderProfile profile = requireProfile(userId);
+        requireEditableForOnboarding(profile);
         Set<UUID> seenServiceIds = new HashSet<>();
         Map<UUID, CatalogClient.CatalogServiceItem> verifiedItems = new HashMap<>();
         for (ProviderServicesRequest.ServiceItem item : request.items()) {
@@ -137,6 +150,7 @@ public class ProviderOnboardingService {
     @Transactional
     public ProviderDocumentDto uploadDocument(UUID userId, DocumentType docType, MultipartFile file) {
         ProviderProfile profile = requireProfile(userId);
+        requireEditableForOnboarding(profile);
         if (providerDocumentRepository.countByProviderId(profile.getId()) >= maxDocuments) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -204,8 +218,40 @@ public class ProviderOnboardingService {
     }
 
     @Transactional
+    public void deleteDocument(UUID userId, UUID docId) {
+        ProviderProfile profile = requireProfile(userId);
+        ProviderDocument doc = providerDocumentRepository.findByIdAndProviderId(docId, profile.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
+        requireEditableForOnboarding(profile);
+        providerDocumentRepository.delete(doc);
+        providerDocumentRepository.flush();
+        documentStorage.delete(doc.getObjectKey());
+    }
+
+    @Transactional
+    public ProviderProfileResponse resubmitForVerification(UUID userId) {
+        ProviderProfile profile = requireProfile(userId);
+        if (profile.getVerificationStatus() == VerificationStatus.SUSPENDED) {
+            throw new ApiException(HttpStatus.CONFLICT, "PROVIDER_SUSPENDED", "Contact support");
+        }
+        if (profile.getVerificationStatus() != VerificationStatus.REJECTED) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "INVALID_VERIFICATION_STATE",
+                    "Only rejected provider profiles can request review again");
+        }
+        providerVerificationValidator.validateCompleteForApproval(profile);
+        profile.setVerificationStatus(VerificationStatus.PENDING);
+        ProviderProfile saved = providerProfileRepository.saveAndFlush(profile);
+        providerVerificationEventRepository.saveAndFlush(new ProviderVerificationEvent(
+                saved.getId(), VerificationStatus.REJECTED, VerificationStatus.PENDING, userId, null));
+        return buildProfileResponse(saved);
+    }
+
+    @Transactional
     public List<ProviderAvailabilitySlotDto> updateAvailability(UUID userId, ProviderAvailabilityRequest request) {
         ProviderProfile profile = requireProfile(userId);
+        requireEditableForOnboarding(profile);
         Set<Short> seenDays = new HashSet<>();
         for (ProviderAvailabilityRequest.SlotInput slot : request.slots()) {
             if (!seenDays.add(slot.dayOfWeek())) {
@@ -246,6 +292,18 @@ public class ProviderOnboardingService {
         return buildProfileResponse(providerProfileRepository.saveAndFlush(profile));
     }
 
+    private void requireEditableForOnboarding(ProviderProfile profile) {
+        if (profile.getVerificationStatus() == VerificationStatus.APPROVED) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "PROFILE_LOCKED",
+                    "Approved provider profiles and documents cannot be modified");
+        }
+        if (profile.getVerificationStatus() == VerificationStatus.SUSPENDED) {
+            throw new ApiException(HttpStatus.CONFLICT, "PROVIDER_SUSPENDED", "Contact support");
+        }
+    }
+
     private ProviderProfile requireProfile(UUID userId) {
         return providerProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Provider profile not found"));
@@ -263,7 +321,13 @@ public class ProviderOnboardingService {
                 .findByProviderIdOrderByDayOfWeekAsc(providerId).stream()
                 .map(ProviderAvailabilitySlotDto::from)
                 .toList();
-        return ProviderProfileResponse.from(profile, services, documents, availability);
+        String latestRejectionRemarks = providerVerificationEventRepository
+                .findFirstByProviderIdAndToStatusOrderByCreatedAtDesc(providerId, VerificationStatus.REJECTED)
+                .map(ProviderVerificationEvent::getRemarks)
+                .orElse(profile.getVerificationStatus() == VerificationStatus.REJECTED
+                        ? profile.getReviewRemarks()
+                        : null);
+        return ProviderProfileResponse.from(profile, latestRejectionRemarks, services, documents, availability);
     }
 
     public record DocumentDownload(String filename, String contentType, byte[] bytes) {

@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -93,6 +94,19 @@ public class ProviderController {
         ProviderOnboardingService.DocumentDownload download = providerOnboardingService.downloadMyDocument(
                 UserProfileService.parseUserId(jwt), docId);
         return buildAttachmentResponse(download);
+    }
+
+    @DeleteMapping("/documents/{docId}")
+    public ResponseEntity<Void> deleteDocument(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID docId) {
+        providerOnboardingService.deleteDocument(UserProfileService.parseUserId(jwt), docId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/verification/resubmit")
+    public ProviderProfileResponse resubmitForVerification(@AuthenticationPrincipal Jwt jwt) {
+        return providerOnboardingService.resubmitForVerification(UserProfileService.parseUserId(jwt));
     }
 
     @PutMapping("/availability")

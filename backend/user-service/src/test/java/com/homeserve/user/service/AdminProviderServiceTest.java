@@ -13,10 +13,11 @@ import com.homeserve.user.repository.ProviderAvailabilityRepository;
 import com.homeserve.user.repository.ProviderDocumentRepository;
 import com.homeserve.user.repository.ProviderProfileRepository;
 import com.homeserve.user.repository.ProviderServiceRepository;
+import com.homeserve.user.repository.ProviderVerificationEventRepository;
 import com.homeserve.user.storage.DocumentStorage;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -46,13 +47,30 @@ class AdminProviderServiceTest {
     private ProviderAvailabilityRepository providerAvailabilityRepository;
 
     @Mock
+    private ProviderVerificationEventRepository providerVerificationEventRepository;
+
+    @Mock
     private DocumentStorage documentStorage;
 
     @Mock
     private CatalogClient catalogClient;
 
-    @InjectMocks
     private AdminProviderService adminProviderService;
+
+    @BeforeEach
+    void setUp() {
+        ProviderVerificationValidator validator =
+                new ProviderVerificationValidator(providerServiceRepository, providerDocumentRepository);
+        adminProviderService = new AdminProviderService(
+                providerProfileRepository,
+                providerServiceRepository,
+                providerDocumentRepository,
+                providerAvailabilityRepository,
+                providerVerificationEventRepository,
+                validator,
+                documentStorage,
+                catalogClient);
+    }
 
     @Test
     void rejectsApprovalWithAllUnmetRequirements() {

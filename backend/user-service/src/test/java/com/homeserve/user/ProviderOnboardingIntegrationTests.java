@@ -36,6 +36,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -455,5 +456,168 @@ class ProviderOnboardingIntegrationTests {
                         .content("{\"status\": \"APPROVED\", \"remarks\": \"All items checked\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationStatus").value("APPROVED"));
+    }
+
+    @Test
+    void resubmitFlowWritesEventsDeletesDocumentsAndEnforcesApprovedAndSuspendedLocks() throws Exception {
+        UUID providerUserId = UUID.randomUUID();
+        UUID otherProviderUserId = UUID.randomUUID();
+        UUID adminUserId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+
+        String providerToken = issueToken(providerUserId, "PROVIDER", "Karthik", "karthik@example.com");
+        String otherToken = issueToken(otherProviderUserId, "PROVIDER", "Priya", "priya@example.com");
+        String adminToken = issueToken(adminUserId, "ADMIN", "Admin", "admin@homeserve.local");
+
+        when(catalogClient.getRequiredActiveService(serviceId))
+                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "Pipe Leak Fix", "Plumbing", true));
+        when(catalogClient.getServiceSummaries(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(java.util.Map.of(
+                        serviceId, new CatalogClient.CatalogServiceItem(serviceId, "Pipe Leak Fix", "Plumbing", true)));
+
+        // Provider submits onboarding profile with missing ID_PROOF (uploads ADDRESS_PROOF only)
+        MvcResult createdRes = mockMvc.perform(post("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Karthik Plumbing",
+                                  "bio": "Experienced residential plumber",
+                                  "experienceYears": 4,
+                                  "city": "Coimbatore",
+                                  "serviceRadiusKm": 12
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String providerId = objectMapper.readTree(createdRes.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(put("/api/provider/services")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"serviceId\":\"%s\",\"customPrice\":300}]}".formatted(serviceId)))
+                .andExpect(status().isOk());
+
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01};
+        MvcResult wrongDocRes = mockMvc.perform(multipart("/api/provider/documents")
+                        .file(new MockMultipartFile("file", "address.png", "image/png", pngBytes))
+                        .param("docType", "ADDRESS_PROOF")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String wrongDocId = objectMapper.readTree(wrongDocRes.getResponse().getContentAsString()).get("id").asText();
+
+        // Resubmit rejected with 409 while still PENDING
+        mockMvc.perform(post("/api/provider/verification/resubmit")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isConflict());
+
+        // Admin rejects with remarks
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"REJECTED\", \"remarks\": \"Please upload government ID proof\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationStatus").value("REJECTED"));
+
+        mockMvc.perform(get("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.latestRejectionRemarks").value("Please upload government ID proof"))
+                .andExpect(jsonPath("$.canResubmit").value(true));
+
+        // Another provider cannot delete Karthik's document
+        mockMvc.perform(post("/api/provider/profile")
+                        .header("Authorization", "Bearer " + otherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Priya Care",
+                                  "bio": "Cleaner",
+                                  "experienceYears": 2,
+                                  "city": "Coimbatore",
+                                  "serviceRadiusKm": 10
+                                }
+                                """))
+                .andExpect(status().isCreated());
+        mockMvc.perform(delete("/api/provider/documents/" + wrongDocId)
+                        .header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isNotFound());
+
+        // Owner deletes wrong document while REJECTED
+        mockMvc.perform(delete("/api/provider/documents/" + wrongDocId)
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isNoContent());
+
+        // Resubmit without ID_PROOF returns 422 with unmetRequirements
+        mockMvc.perform(post("/api/provider/verification/resubmit")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.unmetRequirements[0]").value("At least one ID_PROOF document is required before approval"));
+
+        // Upload valid ID_PROOF and resubmit -> PENDING + resubmitted badge on admin pending list
+        byte[] pdfBytes = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
+        MvcResult idDocRes = mockMvc.perform(multipart("/api/provider/documents")
+                        .file(new MockMultipartFile("file", "id.pdf", "application/pdf", pdfBytes))
+                        .param("docType", "ID_PROOF")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String idDocId = objectMapper.readTree(idDocRes.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(post("/api/provider/verification/resubmit")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.canResubmit").value(false))
+                .andExpect(jsonPath("$.latestRejectionRemarks").value("Please upload government ID proof"));
+
+        mockMvc.perform(get("/api/admin/providers")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("status", "PENDING"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id=='" + providerId + "')].resubmitted").value(org.hamcrest.Matchers.contains(true)));
+
+        // Admin approves -> history contains 4 ordered events
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\", \"remarks\": \"ID verified\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationHistory.length()").value(4))
+                .andExpect(jsonPath("$.verificationHistory[0].toStatus").value("PENDING"))
+                .andExpect(jsonPath("$.verificationHistory[1].toStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.verificationHistory[2].toStatus").value("PENDING"))
+                .andExpect(jsonPath("$.verificationHistory[3].toStatus").value("APPROVED"));
+
+        // Approved profile blocks edits and document deletion with 409
+        mockMvc.perform(delete("/api/provider/documents/" + idDocId)
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isConflict());
+        mockMvc.perform(put("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Karthik Plumbing Updated",
+                                  "bio": "Experienced residential plumber",
+                                  "experienceYears": 4,
+                                  "city": "Coimbatore",
+                                  "serviceRadiusKm": 12
+                                }
+                                """))
+                .andExpect(status().isConflict());
+
+        // Suspended profile returns 409 "Contact support" on resubmit
+        mockMvc.perform(patch("/api/admin/providers/" + providerId + "/verification")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"SUSPENDED\", \"remarks\": \"Policy hold\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/provider/verification/resubmit")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Contact support"));
     }
 }

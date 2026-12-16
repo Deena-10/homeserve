@@ -319,22 +319,23 @@ foreach ($provider in $providers) {
     }
 
     if ($profile.verificationStatus -ne 'APPROVED') {
-        $existingServices = @($profile.services)
+        $existingServices = @($profile.services | Where-Object { $null -ne $_ })
         if ($existingServices.Count -lt 2) {
             [void](Invoke-ApiJson -Method 'PUT' -Path '/api/provider/services' -Token $providerToken -Body @{
                 items = $provider.Services
             })
         }
 
-        $existingSlots = @($profile.availability)
+        $existingSlots = @($profile.availability | Where-Object { $null -ne $_ })
         if ($existingSlots.Count -eq 0) {
             [void](Invoke-ApiJson -Method 'PUT' -Path '/api/provider/availability' -Token $providerToken -Body @{
                 slots = $weeklySlots
             })
         }
 
-        $docs = @(Invoke-ApiJson -Method 'GET' -Path '/api/provider/documents' -Token $providerToken)
-        $hasIdProof = ($docs | Where-Object { $_.docType -eq 'ID_PROOF' }).Count -gt 0
+        $docsRaw = Invoke-ApiJson -Method 'GET' -Path '/api/provider/documents' -Token $providerToken
+        $docs = @($docsRaw | Where-Object { $null -ne $_ })
+        $hasIdProof = @($docs | Where-Object { $_.docType -eq 'ID_PROOF' }).Count -gt 0
         if (-not $hasIdProof) {
             [void](Upload-DemoPngDocument -Token $providerToken -DocType 'ID_PROOF' -FileName $provider.DocFileName)
         }

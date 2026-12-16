@@ -197,6 +197,22 @@ class GatewaySecurityTests {
         assertThat(LAST_HEADERS.get().get("x-user-role")).isEqualTo("PROVIDER");
     }
 
+    @Test
+    void providerReviewsRouteRequiresAuthAndRelaysToBookingService() throws Exception {
+        webTestClient.get()
+                .uri("/api/provider/reviews")
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        String providerToken = signToken(UUID.randomUUID().toString(), "PROVIDER", "homeserve-auth", jwtSecret);
+        webTestClient.get()
+                .uri("/api/provider/reviews")
+                .header("Authorization", "Bearer " + providerToken)
+                .exchange()
+                .expectStatus().isOk();
+        assertThat(LAST_PATH.get()).isEqualTo("/api/provider/reviews");
+    }
+
     private String signToken(String subject, String role, String issuer, String secret) throws Exception {
         Instant now = Instant.now();
         JWTClaimsSet claims = new JWTClaimsSet.Builder()

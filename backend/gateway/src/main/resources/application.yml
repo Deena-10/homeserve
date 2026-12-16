@@ -23,7 +23,7 @@ spring:
             - id: booking-service
               uri: ${gateway.services.booking-url}
               predicates:
-                - Path=/api/bookings/**,/api/provider/bookings/**,/api/provider/earnings/**,/api/admin/bookings/**,/api/admin/stats/**
+                - Path=/api/bookings/**,/api/provider/bookings/**,/api/provider/reviews/**,/api/provider/earnings/**,/api/admin/bookings/**,/api/admin/stats/**
           globalcors:
             add-to-simple-url-handler-mapping: true
             cors-configurations:

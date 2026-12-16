@@ -15,7 +15,7 @@ spring:
             - id: user-service
               uri: ${gateway.services.user-url}
               predicates:
-                - Path=/api/users/**,/api/providers/**,/api/provider/profile/**,/api/provider/services/**,/api/provider/documents/**,/api/provider/availability/**,/api/provider/online/**,/api/admin/providers/**
+                - Path=/api/users/**,/api/providers/**,/api/provider/profile/**,/api/provider/services/**,/api/provider/documents/**,/api/provider/availability/**,/api/provider/online/**,/api/provider/verification/**,/api/admin/providers/**
             - id: catalog-service
               uri: ${gateway.services.catalog-url}
               predicates:

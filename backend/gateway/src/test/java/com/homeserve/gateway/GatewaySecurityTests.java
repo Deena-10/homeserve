@@ -179,6 +179,24 @@ class GatewaySecurityTests {
                 .expectStatus().isNotFound();
     }
 
+    @Test
+    void providerVerificationResubmitRouteRequiresAuthAndRelaysProviderClaims() throws Exception {
+        webTestClient.post()
+                .uri("/api/provider/verification/resubmit")
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        String userId = UUID.randomUUID().toString();
+        String providerToken = signToken(userId, "PROVIDER", "homeserve-auth", jwtSecret);
+        webTestClient.post()
+                .uri("/api/provider/verification/resubmit")
+                .header("Authorization", "Bearer " + providerToken)
+                .exchange()
+                .expectStatus().isOk();
+        assertThat(LAST_PATH.get()).isEqualTo("/api/provider/verification/resubmit");
+        assertThat(LAST_HEADERS.get().get("x-user-role")).isEqualTo("PROVIDER");
+    }
+
     private String signToken(String subject, String role, String issuer, String secret) throws Exception {
         Instant now = Instant.now();
         JWTClaimsSet claims = new JWTClaimsSet.Builder()

@@ -57,6 +57,8 @@ export interface ProviderProfile {
   longitude: number | null;
   verificationStatus: VerificationStatus;
   reviewRemarks: string | null;
+  latestRejectionRemarks: string | null;
+  canResubmit: boolean;
   reviewedAt: string | null;
   ratingAvg: number;
   ratingCount: number;

@@ -64,6 +64,8 @@ describe('OnboardingPage', () => {
         longitude: null,
         verificationStatus: 'PENDING',
         reviewRemarks: null,
+        latestRejectionRemarks: null,
+        canResubmit: false,
         reviewedAt: null,
         ratingAvg: 0,
         ratingCount: 0,
@@ -122,6 +124,8 @@ describe('OnboardingPage', () => {
       longitude: null,
       verificationStatus: 'PENDING',
       reviewRemarks: null,
+      latestRejectionRemarks: null,
+      canResubmit: false,
       reviewedAt: null,
       ratingAvg: 0,
       ratingCount: 0,
@@ -149,7 +153,7 @@ describe('OnboardingPage', () => {
 
     renderOnboardingPage();
 
-    expect(await screen.findByText('PENDING')).toBeInTheDocument();
+    expect(await screen.findByText(/Waiting for review\./)).toBeInTheDocument();
 
     const file = new File(['%PDF-1.4'], 'id.pdf', { type: 'application/pdf' });
     fireEvent.change(screen.getByLabelText('Document file'), {
@@ -175,6 +179,8 @@ describe('OnboardingPage', () => {
       longitude: null,
       verificationStatus: 'PENDING',
       reviewRemarks: null,
+      latestRejectionRemarks: null,
+      canResubmit: false,
       reviewedAt: null,
       ratingAvg: 0,
       ratingCount: 0,
@@ -237,5 +243,127 @@ describe('OnboardingPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(await screen.findByText('Bio is required')).toBeInTheDocument();
     expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('handles REJECTED resubmit button states, document delete, and SUSPENDED state', async () => {
+    const baseRejected = {
+      id: 'prov-1',
+      displayName: 'Ravi Electricals',
+      bio: 'Certified technician',
+      experienceYears: 5,
+      city: 'Chennai',
+      serviceRadiusKm: 15,
+      latitude: null,
+      longitude: null,
+      verificationStatus: 'REJECTED' as const,
+      reviewRemarks: 'Upload government ID proof',
+      latestRejectionRemarks: 'Upload government ID proof',
+      canResubmit: true,
+      reviewedAt: '2026-01-01T00:00:00Z',
+      ratingAvg: 0,
+      ratingCount: 0,
+      online: false,
+      services: [
+        {
+          serviceId: 'svc-1',
+          serviceName: 'Fan Installation',
+          categoryName: 'Electrical',
+          customPrice: 400,
+        },
+      ],
+      documents: [
+        {
+          id: 'doc-wrong',
+          docType: 'ADDRESS_PROOF' as const,
+          originalName: 'addr.png',
+          contentType: 'image/png',
+          sizeBytes: 1024,
+          status: 'REJECTED' as const,
+          remarks: 'Upload government ID proof',
+          reviewedAt: '2026-01-01T00:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      availability: [],
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+
+    const fetchSpy = vi
+      .spyOn(providerApi, 'fetchMyProviderProfile')
+      .mockResolvedValue(baseRejected);
+    vi.spyOn(providerApi, 'fetchCatalogServiceOptions').mockResolvedValue([]);
+    const deleteSpy = vi
+      .spyOn(providerApi, 'deleteProviderDocument')
+      .mockResolvedValue();
+    const resubmitSpy = vi
+      .spyOn(providerApi, 'resubmitProviderVerification')
+      .mockResolvedValue({
+        ...baseRejected,
+        verificationStatus: 'PENDING',
+        canResubmit: false,
+      });
+
+    renderOnboardingPage();
+
+    expect(
+      await screen.findByText(/Upload government ID proof/),
+    ).toBeInTheDocument();
+    const disabledBtn = screen.getByRole('button', {
+      name: 'Request review again',
+    });
+    expect(disabledBtn).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(deleteSpy).toHaveBeenCalledWith('doc-wrong');
+    });
+
+    cleanup();
+    fetchSpy.mockResolvedValue({
+      ...baseRejected,
+      documents: [
+        {
+          id: 'doc-id',
+          docType: 'ID_PROOF',
+          originalName: 'id.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 1024,
+          status: 'PENDING',
+          remarks: null,
+          reviewedAt: null,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    renderOnboardingPage();
+
+    const enabledBtn = await screen.findByRole('button', {
+      name: 'Request review again',
+    });
+    expect(enabledBtn).not.toBeDisabled();
+    fireEvent.click(enabledBtn);
+    await waitFor(() => {
+      expect(resubmitSpy).toHaveBeenCalledTimes(1);
+    });
+
+    cleanup();
+    fetchSpy.mockResolvedValue({
+      ...baseRejected,
+      verificationStatus: 'SUSPENDED',
+      reviewRemarks: 'Policy hold',
+      latestRejectionRemarks: 'Upload government ID proof',
+      canResubmit: false,
+    });
+    renderOnboardingPage();
+
+    expect(
+      await screen.findByText(
+        /Account suspended: Policy hold\. Contact support\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Request review again' }),
+    ).not.toBeInTheDocument();
   });
 });

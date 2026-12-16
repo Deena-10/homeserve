@@ -64,6 +64,8 @@ describe('ProfilePage', () => {
       longitude: null,
       verificationStatus: 'APPROVED',
       reviewRemarks: 'Verified',
+      latestRejectionRemarks: null,
+      canResubmit: false,
       reviewedAt: '2026-01-02T00:00:00Z',
       ratingAvg: 4.7,
       ratingCount: 12,

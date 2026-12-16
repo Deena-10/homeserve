@@ -107,6 +107,17 @@ export async function downloadMyProviderDocument(
   URL.revokeObjectURL(url);
 }
 
+export async function deleteProviderDocument(docId: string): Promise<void> {
+  await apiClient.delete(`/api/provider/documents/${docId}`);
+}
+
+export async function resubmitProviderVerification(): Promise<ProviderProfile> {
+  const response = await apiClient.post<ProviderProfile>(
+    '/api/provider/verification/resubmit',
+  );
+  return response.data;
+}
+
 export async function updateProviderAvailability(
   slots: ProviderAvailabilitySlot[],
 ): Promise<ProviderAvailabilitySlot[]> {

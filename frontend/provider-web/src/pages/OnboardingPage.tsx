@@ -7,9 +7,11 @@ import { ProviderLayout } from '../components/ProviderLayout';
 import { extractApiErrorMessage } from '../lib/authApi';
 import {
   createProviderProfile,
+  deleteProviderDocument,
   downloadMyProviderDocument,
   fetchCatalogServiceOptions,
   fetchMyProviderProfile,
+  resubmitProviderVerification,
   toggleProviderOnline,
   updateProviderAvailability,
   updateProviderProfile,
@@ -234,6 +236,34 @@ export function OnboardingPage() {
     },
   });
 
+  const deleteDocMutation = useMutation({
+    mutationFn: (docId: string) => deleteProviderDocument(docId),
+    onSuccess: async () => {
+      setErrorMessage(null);
+      setStatusMessage('Document deleted.');
+      await invalidateProfile();
+    },
+    onError: (err) => {
+      setStatusMessage(null);
+      setErrorMessage(extractApiErrorMessage(err, 'Unable to delete document'));
+    },
+  });
+
+  const resubmitMutation = useMutation({
+    mutationFn: () => resubmitProviderVerification(),
+    onSuccess: async () => {
+      setErrorMessage(null);
+      setStatusMessage('Profile resubmitted for admin review.');
+      await invalidateProfile();
+    },
+    onError: (err) => {
+      setStatusMessage(null);
+      setErrorMessage(
+        extractApiErrorMessage(err, 'Unable to resubmit for review'),
+      );
+    },
+  });
+
   const saveAvailabilityMutation = useMutation({
     mutationFn: (slots: ProviderAvailabilitySlot[]) =>
       updateProviderAvailability(slots),
@@ -311,6 +341,10 @@ export function OnboardingPage() {
     saveAvailabilityMutation.mutate(slots);
   };
 
+  const isOnboardingLocked =
+    profile?.verificationStatus === 'APPROVED' ||
+    profile?.verificationStatus === 'SUSPENDED';
+
   return (
     <ProviderLayout>
       <div className="space-y-6">
@@ -364,63 +398,85 @@ export function OnboardingPage() {
           </div>
         )}
 
-        {!profileLoading && !profileError && (
-          <section
-            aria-label="Verification status"
-            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-          >
-            <p className="text-sm font-semibold text-slate-900">
-              Verification Status:{' '}
-              <span>
-                {profile ? profile.verificationStatus : 'NOT_STARTED'}
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-slate-600">
-              {!profile &&
-                'Save your provider profile below to start verification.'}
-              {profile?.verificationStatus === 'PENDING' &&
-                'Complete every checklist item below so an admin can approve your account.'}
-              {profile?.verificationStatus === 'APPROVED' &&
-                'Your account is approved and visible to customers. You can toggle Online when ready for bookings.'}
-              {profile?.verificationStatus === 'REJECTED' &&
-                `Verification rejected: ${profile.reviewRemarks ?? 'Update your profile or documents and await re-review.'}`}
-              {profile?.verificationStatus === 'SUSPENDED' &&
-                `Account suspended: ${profile.reviewRemarks ?? 'Contact support.'}`}
-            </p>
+        {!profileLoading &&
+          !profileError &&
+          (() => {
+            const checklist = [
+              {
+                key: 'displayName',
+                label: 'Display name saved',
+                met: Boolean(profile?.displayName?.trim()),
+              },
+              {
+                key: 'city',
+                label: 'City saved',
+                met: Boolean(profile?.city?.trim()),
+              },
+              {
+                key: 'bio',
+                label: 'Bio saved',
+                met: Boolean(profile?.bio?.trim()),
+              },
+              {
+                key: 'services',
+                label: 'At least one offered service saved',
+                met: (profile?.services.length ?? 0) > 0,
+              },
+              {
+                key: 'idProof',
+                label: 'At least one ID_PROOF document uploaded',
+                met: Boolean(
+                  profile?.documents.some((doc) => doc.docType === 'ID_PROOF'),
+                ),
+              },
+            ];
+            const isChecklistComplete = checklist.every((item) => item.met);
+            const rejectionReason =
+              profile?.latestRejectionRemarks ?? profile?.reviewRemarks;
 
-            {(() => {
-              const checklist = [
-                {
-                  key: 'displayName',
-                  label: 'Display name saved',
-                  met: Boolean(profile?.displayName?.trim()),
-                },
-                {
-                  key: 'city',
-                  label: 'City saved',
-                  met: Boolean(profile?.city?.trim()),
-                },
-                {
-                  key: 'bio',
-                  label: 'Bio saved',
-                  met: Boolean(profile?.bio?.trim()),
-                },
-                {
-                  key: 'services',
-                  label: 'At least one offered service saved',
-                  met: (profile?.services.length ?? 0) > 0,
-                },
-                {
-                  key: 'idProof',
-                  label: 'At least one ID_PROOF document uploaded',
-                  met: Boolean(
-                    profile?.documents.some(
-                      (doc) => doc.docType === 'ID_PROOF',
-                    ),
-                  ),
-                },
-              ];
-              return (
+            return (
+              <section
+                aria-label="Verification status"
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      Verification Status:{' '}
+                      <span>
+                        {profile ? profile.verificationStatus : 'NOT_STARTED'}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {!profile &&
+                        'Save your provider profile below to start verification.'}
+                      {profile?.verificationStatus === 'PENDING' &&
+                        'Waiting for review. Complete every checklist item below so an admin can approve your account.'}
+                      {profile?.verificationStatus === 'APPROVED' &&
+                        'Your account is approved and visible to customers. Profile and documents are locked; you can toggle Online when ready for bookings.'}
+                      {profile?.verificationStatus === 'REJECTED' &&
+                        `Verification rejected: ${rejectionReason ?? 'Update your profile or documents and request a new review.'}`}
+                      {profile?.verificationStatus === 'SUSPENDED' &&
+                        `Account suspended${profile.reviewRemarks ? `: ${profile.reviewRemarks}` : ''}. Contact support.`}
+                    </p>
+                  </div>
+
+                  {profile?.verificationStatus === 'REJECTED' && (
+                    <button
+                      type="button"
+                      disabled={
+                        resubmitMutation.isPending || !isChecklistComplete
+                      }
+                      onClick={() => resubmitMutation.mutate()}
+                      className="rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+                    >
+                      {resubmitMutation.isPending
+                        ? 'Submitting...'
+                        : 'Request review again'}
+                    </button>
+                  )}
+                </div>
+
                 <div className="mt-4 border-t border-slate-200 pt-3">
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
                     What you still need before an admin can approve you
@@ -466,10 +522,9 @@ export function OnboardingPage() {
                     ))}
                   </ul>
                 </div>
-              );
-            })()}
-          </section>
-        )}
+              </section>
+            );
+          })()}
 
         {statusMessage && (
           <p
@@ -608,7 +663,7 @@ export function OnboardingPage() {
             <div className="sm:col-span-2">
               <button
                 type="submit"
-                disabled={saveProfileMutation.isPending}
+                disabled={saveProfileMutation.isPending || isOnboardingLocked}
                 className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
               >
                 {saveProfileMutation.isPending ? 'Saving...' : 'Save profile'}
@@ -670,7 +725,7 @@ export function OnboardingPage() {
               </div>
               <button
                 type="button"
-                disabled={saveServicesMutation.isPending}
+                disabled={saveServicesMutation.isPending || isOnboardingLocked}
                 onClick={handleSaveServices}
                 className="mt-4 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
               >
@@ -724,7 +779,7 @@ export function OnboardingPage() {
 
                 <button
                   type="button"
-                  disabled={uploadDocMutation.isPending}
+                  disabled={uploadDocMutation.isPending || isOnboardingLocked}
                   onClick={handleUploadDocument}
                   className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
                 >
@@ -757,18 +812,31 @@ export function OnboardingPage() {
                           {doc.status}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void downloadMyProviderDocument(
-                            doc.id,
-                            doc.originalName,
-                          );
-                        }}
-                        className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        Download
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void downloadMyProviderDocument(
+                              doc.id,
+                              doc.originalName,
+                            );
+                          }}
+                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Download
+                        </button>
+                        {(profile.verificationStatus === 'PENDING' ||
+                          profile.verificationStatus === 'REJECTED') && (
+                          <button
+                            type="button"
+                            disabled={deleteDocMutation.isPending}
+                            onClick={() => deleteDocMutation.mutate(doc.id)}
+                            className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -841,7 +909,9 @@ export function OnboardingPage() {
               </div>
               <button
                 type="button"
-                disabled={saveAvailabilityMutation.isPending}
+                disabled={
+                  saveAvailabilityMutation.isPending || isOnboardingLocked
+                }
                 onClick={handleSaveAvailability}
                 className="mt-4 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
               >

@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -78,11 +79,43 @@ public class UserServiceClient {
         }
     }
 
+    public InternalProviderSummary getProviderSummary(UUID providerOrUserId) {
+        try {
+            InternalProviderSummary provider = restClient.get()
+                    .uri("/internal/providers/{id}", providerOrUserId)
+                    .header("X-Internal-Api-Key", internalApiKey)
+                    .retrieve()
+                    .body(InternalProviderSummary.class);
+            if (provider == null) {
+                throw new ResourceNotFoundException("Provider profile not found");
+            }
+            return provider;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("Provider profile not found");
+        } catch (RestClientException ex) {
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "USER_SERVICE_UNAVAILABLE",
+                    "Unable to verify provider profile");
+        }
+    }
+
     public record InternalUserSummary(
             UUID id,
             String name,
             String email,
             String phone
+    ) {
+    }
+
+    public record InternalProviderSummary(
+            UUID id,
+            UUID userId,
+            String displayName,
+            String city,
+            String verificationStatus,
+            boolean online,
+            List<UUID> offeredServiceIds
     ) {
     }
 }

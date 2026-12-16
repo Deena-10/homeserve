@@ -57,6 +57,7 @@ describe('ProvidersPage', () => {
           city: 'Chennai',
           experienceYears: 6,
           verificationStatus: 'PENDING',
+          resubmitted: true,
           online: false,
           ratingAvg: 0,
           ratingCount: 0,
@@ -115,6 +116,32 @@ describe('ProvidersPage', () => {
         },
       ],
       availability: [],
+      verificationHistory: [
+        {
+          id: 'ev-1',
+          fromStatus: null,
+          toStatus: 'PENDING',
+          actorId: 'u-1',
+          remarks: null,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'ev-2',
+          fromStatus: 'PENDING',
+          toStatus: 'REJECTED',
+          actorId: 'a-1',
+          remarks: 'Missing ID card',
+          createdAt: '2026-01-01T00:10:00Z',
+        },
+        {
+          id: 'ev-3',
+          fromStatus: 'REJECTED',
+          toStatus: 'PENDING',
+          actorId: 'u-1',
+          remarks: null,
+          createdAt: '2026-01-01T00:20:00Z',
+        },
+      ],
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     });
@@ -150,16 +177,21 @@ describe('ProvidersPage', () => {
         ],
         documents: [],
         availability: [],
+        verificationHistory: [],
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T01:00:00Z',
       });
 
     renderProvidersPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    expect(await screen.findByText('Resubmitted')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(
       await screen.findByText('Residential electrician'),
     ).toBeInTheDocument();
+    expect(screen.getByText('PENDING -> REJECTED')).toBeInTheDocument();
+    expect(screen.getByText('- Missing ID card')).toBeInTheDocument();
+    expect(screen.getByText('REJECTED -> PENDING')).toBeInTheDocument();
     expect(
       screen.getByText(/Fan Installation \(Electrical\)/),
     ).toBeInTheDocument();
@@ -205,6 +237,7 @@ describe('ProvidersPage', () => {
           city: 'Coimbatore',
           experienceYears: 0,
           verificationStatus: 'PENDING',
+          resubmitted: false,
           online: false,
           ratingAvg: 0,
           ratingCount: 0,
@@ -249,6 +282,7 @@ describe('ProvidersPage', () => {
         },
       ],
       availability: [],
+      verificationHistory: [],
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     });
@@ -279,6 +313,7 @@ describe('ProvidersPage', () => {
           city: 'Chennai',
           experienceYears: 3,
           verificationStatus: 'PENDING',
+          resubmitted: false,
           online: false,
           ratingAvg: 0,
           ratingCount: 0,
@@ -337,6 +372,7 @@ describe('ProvidersPage', () => {
         },
       ],
       availability: [],
+      verificationHistory: [],
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     });

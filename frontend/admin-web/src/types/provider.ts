@@ -31,12 +31,22 @@ export interface ProviderAvailabilitySlot {
   endTime: string;
 }
 
+export interface ProviderVerificationEvent {
+  id: string;
+  fromStatus: VerificationStatus | null;
+  toStatus: VerificationStatus;
+  actorId: string;
+  remarks: string | null;
+  createdAt: string;
+}
+
 export interface AdminProviderSummary {
   id: string;
   displayName: string;
   city: string;
   experienceYears: number;
   verificationStatus: VerificationStatus;
+  resubmitted: boolean;
   online: boolean;
   ratingAvg: number;
   ratingCount: number;
@@ -63,6 +73,7 @@ export interface AdminProviderDetail {
   services: ProviderServiceItem[];
   documents: ProviderDocument[];
   availability: ProviderAvailabilitySlot[];
+  verificationHistory: ProviderVerificationEvent[];
   createdAt: string;
   updatedAt: string;
 }

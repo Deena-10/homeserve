@@ -196,7 +196,12 @@ export function ProvidersPage() {
                         : 'None'}
                     </td>
                     <td className="px-4 py-3 text-xs font-medium text-slate-700">
-                      {provider.verificationStatus}
+                      <span>{provider.verificationStatus}</span>
+                      {provider.resubmitted && (
+                        <span className="ml-2 inline-block rounded bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
+                          Resubmitted
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <button
@@ -322,6 +327,42 @@ export function ProvidersPage() {
                         </li>
                       ))}
                     </ul>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Verification History ({detail.verificationHistory.length})
+                  </h3>
+                  {detail.verificationHistory.length === 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      No verification events recorded yet.
+                    </p>
+                  ) : (
+                    <ol className="mt-2 space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
+                      {detail.verificationHistory.map((ev) => (
+                        <li
+                          key={ev.id}
+                          className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-2 last:border-b-0 last:pb-0"
+                        >
+                          <div>
+                            <span className="font-semibold text-slate-900">
+                              {ev.fromStatus
+                                ? `${ev.fromStatus} -> ${ev.toStatus}`
+                                : `SUBMITTED -> ${ev.toStatus}`}
+                            </span>
+                            {ev.remarks && (
+                              <span className="ml-2 text-slate-700">
+                                - {ev.remarks}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-slate-500">
+                            {new Date(ev.createdAt).toLocaleString()}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
                   )}
                 </div>
 

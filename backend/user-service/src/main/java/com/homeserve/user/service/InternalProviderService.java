@@ -23,8 +23,9 @@ public class InternalProviderService {
     @Transactional(readOnly = true)
     public InternalProviderResponse getProvider(UUID id) {
         ProviderProfile profile = providerProfileRepository.findById(id)
+                .or(() -> providerProfileRepository.findByUserId(id))
                 .orElseThrow(() -> new ResourceNotFoundException("Provider not found"));
-        List<UUID> offeredServiceIds = providerServiceRepository.findByProviderId(id).stream()
+        List<UUID> offeredServiceIds = providerServiceRepository.findByProviderId(profile.getId()).stream()
                 .map(ProviderService::getServiceId)
                 .toList();
         return new InternalProviderResponse(

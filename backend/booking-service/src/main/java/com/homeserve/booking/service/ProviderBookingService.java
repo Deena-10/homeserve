@@ -46,6 +46,7 @@ public class ProviderBookingService {
     private final BookingStateMachine stateMachine;
     private final BookingOtpService otpService;
     private final BookingOtpAttemptService otpAttemptService;
+    private final InvoiceService invoiceService;
     private final int otpMaxAttempts;
     private final int requestExpiryMinutes;
 
@@ -58,6 +59,7 @@ public class ProviderBookingService {
             BookingStateMachine stateMachine,
             BookingOtpService otpService,
             BookingOtpAttemptService otpAttemptService,
+            InvoiceService invoiceService,
             @Value("${app.booking.otp-max-attempts:5}") int otpMaxAttempts,
             @Value("${app.booking.request-expiry-minutes:60}") int requestExpiryMinutes) {
         this.bookingRepository = bookingRepository;
@@ -68,6 +70,7 @@ public class ProviderBookingService {
         this.stateMachine = stateMachine;
         this.otpService = otpService;
         this.otpAttemptService = otpAttemptService;
+        this.invoiceService = invoiceService;
         this.otpMaxAttempts = otpMaxAttempts;
         this.requestExpiryMinutes = requestExpiryMinutes;
     }
@@ -205,6 +208,10 @@ public class ProviderBookingService {
                 targetStatus,
                 providerUserId,
                 note));
+
+        if (targetStatus == BookingStatus.COMPLETED) {
+            invoiceService.createForCompletedBooking(saved);
+        }
 
         return buildProviderDetail(saved);
     }

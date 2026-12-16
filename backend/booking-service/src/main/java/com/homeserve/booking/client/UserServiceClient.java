@@ -6,14 +6,17 @@ import com.homeserve.booking.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -28,8 +31,10 @@ public class UserServiceClient {
             @Value("${app.user.connect-timeout-ms:2000}") int connectTimeoutMs,
             @Value("${app.user.read-timeout-ms:3000}") int readTimeoutMs,
             @Value("${app.internal-api-key}") String internalApiKey) {
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(Duration.ofMillis(connectTimeoutMs));
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(connectTimeoutMs))
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
         this.restClient = RestClient.builder()
                 .baseUrl(userBaseUrl)
@@ -97,6 +102,25 @@ public class UserServiceClient {
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "USER_SERVICE_UNAVAILABLE",
                     "Unable to verify provider profile");
+        }
+    }
+
+    public void updateProviderRating(UUID providerId, int rating) {
+        try {
+            restClient.patch()
+                    .uri("/internal/providers/{id}/rating", providerId)
+                    .header("X-Internal-Api-Key", internalApiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("rating", rating))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("Provider profile not found");
+        } catch (RestClientException ex) {
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "USER_SERVICE_UNAVAILABLE",
+                    "Unable to update provider rating");
         }
     }
 

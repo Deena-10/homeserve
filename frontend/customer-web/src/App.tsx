@@ -4,6 +4,8 @@ import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ensureActiveSession, registerSessionExpiredHandler } from './lib/api';
 import { AddressesPage } from './pages/AddressesPage';
+import { BookingDetailPage } from './pages/BookingDetailPage';
+import { BookingsPage } from './pages/BookingsPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -40,6 +42,22 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/services" element={<ServicesPage />} />
           <Route path="/services/:id" element={<ServiceDetailPage />} />
+          <Route
+            path="/bookings"
+            element={
+              <ProtectedRoute allowedRole="CUSTOMER">
+                <BookingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings/:id"
+            element={
+              <ProtectedRoute allowedRole="CUSTOMER">
+                <BookingDetailPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/profile"
             element={

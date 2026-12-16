@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { CustomerLayout } from '../components/CustomerLayout';
+import { RecentServicesSection } from '../components/RecentServicesSection';
 import { extractApiErrorMessage } from '../lib/authApi';
 import {
   fetchMyAddresses,
@@ -307,6 +308,8 @@ export function ProfilePage() {
             </>
           )}
         </section>
+
+        <RecentServicesSection />
       </div>
     </CustomerLayout>
   );

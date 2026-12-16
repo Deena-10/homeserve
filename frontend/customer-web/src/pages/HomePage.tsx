@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { CustomerLayout } from '../components/CustomerLayout';
+import { RecentServicesSection } from '../components/RecentServicesSection';
 import { fetchGatewayHealth } from '../lib/api';
 import {
   fetchPublicCategories,
@@ -191,6 +192,8 @@ export function HomePage() {
             </div>
           </section>
         )}
+
+        <RecentServicesSection />
 
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">

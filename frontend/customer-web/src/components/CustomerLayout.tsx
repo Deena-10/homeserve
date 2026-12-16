@@ -67,6 +67,9 @@ export function CustomerLayout({ children }: CustomerLayoutProps) {
               </Link>
               {hasSession && (
                 <>
+                  <Link to="/bookings" className={navLinkClass('/bookings')}>
+                    Bookings
+                  </Link>
                   <Link to="/profile" className={navLinkClass('/profile')}>
                     Profile
                   </Link>

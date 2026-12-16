@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../lib/api';
+import * as bookingApi from '../lib/bookingApi';
 import * as catalogApi from '../lib/catalogApi';
 import { useAuthStore } from '../store/authStore';
 import { HomePage } from './HomePage';
@@ -43,6 +44,13 @@ describe('HomePage', () => {
       content: [],
       page: 0,
       size: 6,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    vi.spyOn(bookingApi, 'fetchMyBookings').mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 3,
       totalElements: 0,
       totalPages: 0,
     });

@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as bookingApi from '../lib/bookingApi';
 import * as userApi from '../lib/userApi';
 import { useAuthStore } from '../store/authStore';
 import { ProfilePage } from './ProfilePage';
@@ -50,6 +51,13 @@ describe('ProfilePage', () => {
 
   it('loads profile and validates phone format before saving', async () => {
     vi.spyOn(userApi, 'fetchMyAddresses').mockResolvedValue([]);
+    vi.spyOn(bookingApi, 'fetchMyBookings').mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 3,
+      totalElements: 0,
+      totalPages: 0,
+    });
     vi.spyOn(userApi, 'fetchMyProfile').mockResolvedValue({
       id: 'u-1',
       name: 'Asha',
@@ -123,6 +131,33 @@ describe('ProfilePage', () => {
         createdAt: '2026-01-01T00:00:00Z',
       },
     ]);
+    vi.spyOn(bookingApi, 'fetchMyBookings').mockResolvedValue({
+      content: [
+        {
+          id: 'bk-1',
+          customerId: 'u-1',
+          customerName: 'Asha',
+          providerId: 'prov-1',
+          providerName: 'CoolAir Experts',
+          serviceId: 'svc-1',
+          serviceName: 'AC Gas Refill',
+          categoryName: 'AC Repair',
+          priceType: 'FIXED',
+          estimatedPrice: 1499,
+          finalPrice: 1499,
+          scheduledStart: '2026-12-10T10:00:00Z',
+          scheduledEnd: '2026-12-10T11:30:00Z',
+          city: 'Coimbatore',
+          status: 'COMPLETED',
+          createdAt: '2026-12-09T10:00:00Z',
+          updatedAt: '2026-12-10T11:30:00Z',
+        },
+      ],
+      page: 0,
+      size: 3,
+      totalElements: 1,
+      totalPages: 1,
+    });
 
     renderProfilePage();
 
@@ -141,5 +176,6 @@ describe('ProfilePage', () => {
     expect(
       screen.getByRole('link', { name: 'Manage addresses' }),
     ).toHaveAttribute('href', '/addresses');
+    expect(await screen.findByText('AC Gas Refill')).toBeInTheDocument();
   });
 });

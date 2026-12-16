@@ -22,6 +22,12 @@ Run with the default local gateway (`http://localhost:8080`):
 powershell -ExecutionPolicy Bypass -File .\scripts\seed-demo-data.ps1
 ```
 
+Also seed a Coimbatore address and sample bookings (one completed and reviewed with an invoice, plus one open `REQUESTED` booking):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\seed-demo-data.ps1 -WithBookings
+```
+
 Specify a custom gateway URL:
 
 ```powershell

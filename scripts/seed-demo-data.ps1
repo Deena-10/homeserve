@@ -12,11 +12,15 @@
 
 .PARAMETER Force
     Required to allow running against a non-localhost BaseUrl.
+
+.PARAMETER WithBookings
+    When set, idempotently creates sample addresses and bookings (one completed & reviewed, one requested) for customer1.
 #>
 [CmdletBinding()]
 param(
     [string]$BaseUrl = 'http://localhost:8080',
-    [switch]$Force
+    [switch]$Force,
+    [switch]$WithBookings
 )
 
 Set-StrictMode -Version Latest
@@ -356,6 +360,86 @@ foreach ($provider in $providers) {
             online = $true
         })
         Write-Host "Set provider online: $($provider.Email)"
+    }
+}
+
+if ($WithBookings) {
+    $customer1Auth = Invoke-ApiJson -Method 'POST' -Path '/api/auth/login' -Body @{
+        email    = 'customer1@example.com'
+        password = $demoPassword
+    }
+    $customer1Token = $customer1Auth.accessToken
+
+    $provider1Auth = Invoke-ApiJson -Method 'POST' -Path '/api/auth/login' -Body @{
+        email    = 'provider1@example.com'
+        password = $demoPassword
+    }
+    $provider1Token = $provider1Auth.accessToken
+
+    $existingAddressesRaw = Invoke-ApiJson -Method 'GET' -Path '/api/users/me/addresses' -Token $customer1Token
+    $existingAddresses = @($existingAddressesRaw | Where-Object { $null -ne $_ })
+    $coimbatoreAddr = $existingAddresses | Where-Object { $_.city -eq 'Coimbatore' } | Select-Object -First 1
+    if ($null -eq $coimbatoreAddr) {
+        $coimbatoreAddr = Invoke-ApiJson -Method 'POST' -Path '/api/users/me/addresses' -Token $customer1Token -Body @{
+            label     = 'Home'
+            line1     = '12 RS Puram'
+            line2     = 'Near Brookefields'
+            city      = 'Coimbatore'
+            state     = 'Tamil Nadu'
+            pincode   = '641002'
+            isDefault = $true
+        }
+        Write-Host 'Created sample Coimbatore address for customer1@example.com'
+    }
+
+    $myBookingsPage = Invoke-ApiJson -Method 'GET' -Path '/api/bookings/my?page=0&size=20' -Token $customer1Token
+    $existingBookings = @($myBookingsPage.content | Where-Object { $null -ne $_ })
+
+    $hasCompleted = @($existingBookings | Where-Object { $_.status -eq 'COMPLETED' }).Count -gt 0
+    if (-not $hasCompleted) {
+        $completedStart = [DateTimeOffset]::UtcNow.AddDays(1).ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $doneBooking = Invoke-ApiJson -Method 'POST' -Path '/api/bookings' -Token $customer1Token -Body @{
+            serviceId      = $catalogServices[0].id
+            scheduledStart = $completedStart
+            addressId      = $coimbatoreAddr.id
+            description    = 'Demo completed service inspection and cleanup'
+        }
+        $otp = $doneBooking.completionOtp
+        [void](Invoke-ApiJson -Method 'POST' -Path "/api/provider/bookings/$($doneBooking.id)/accept" -Token $provider1Token)
+        [void](Invoke-ApiJson -Method 'POST' -Path "/api/provider/bookings/$($doneBooking.id)/status" -Token $provider1Token -Body @{
+            status = 'PROVIDER_ON_THE_WAY'
+        })
+        [void](Invoke-ApiJson -Method 'POST' -Path "/api/provider/bookings/$($doneBooking.id)/status" -Token $provider1Token -Body @{
+            status = 'IN_PROGRESS'
+        })
+        [void](Invoke-ApiJson -Method 'POST' -Path "/api/provider/bookings/$($doneBooking.id)/status" -Token $provider1Token -Body @{
+            status = 'COMPLETED'
+            otp    = $otp
+            note   = 'Demo job completed cleanly'
+        })
+        [void](Invoke-ApiJson -Method 'POST' -Path "/api/bookings/$($doneBooking.id)/review" -Token $customer1Token -Body @{
+            rating  = 5
+            comment = 'Punctual and thorough service!'
+        })
+        Write-Host "Seeded completed and reviewed demo booking: $($doneBooking.id)"
+    }
+    else {
+        Write-Host 'Completed demo booking already exists, skipping.'
+    }
+
+    $hasRequested = @($existingBookings | Where-Object { $_.status -eq 'REQUESTED' }).Count -gt 0
+    if (-not $hasRequested) {
+        $openStart = [DateTimeOffset]::UtcNow.AddDays(3).ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $openBooking = Invoke-ApiJson -Method 'POST' -Path '/api/bookings' -Token $customer1Token -Body @{
+            serviceId      = $catalogServices[0].id
+            scheduledStart = $openStart
+            addressId      = $coimbatoreAddr.id
+            description    = 'Demo pending booking request ready for provider accept'
+        }
+        Write-Host "Seeded open REQUESTED demo booking: $($openBooking.id)"
+    }
+    else {
+        Write-Host 'Open REQUESTED demo booking already exists, skipping.'
     }
 }
 

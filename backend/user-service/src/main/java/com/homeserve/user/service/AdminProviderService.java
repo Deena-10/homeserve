@@ -2,6 +2,7 @@ package com.homeserve.user.service;
 
 import com.homeserve.user.client.CatalogClient;
 import com.homeserve.user.dto.AdminProviderDetailResponse;
+import com.homeserve.user.dto.AdminProviderStatsResponse;
 import com.homeserve.user.dto.AdminProviderSummaryResponse;
 import com.homeserve.user.dto.PageResponse;
 import com.homeserve.user.dto.ProviderAvailabilitySlotDto;
@@ -12,6 +13,7 @@ import com.homeserve.user.dto.VerifyProviderRequest;
 import com.homeserve.user.entity.DocumentStatus;
 import com.homeserve.user.entity.ProviderDocument;
 import com.homeserve.user.entity.ProviderProfile;
+import com.homeserve.user.entity.ProviderService;
 import com.homeserve.user.entity.ProviderVerificationEvent;
 import com.homeserve.user.entity.VerificationStatus;
 import com.homeserve.user.exception.ApiException;
@@ -22,17 +24,24 @@ import com.homeserve.user.repository.ProviderProfileRepository;
 import com.homeserve.user.repository.ProviderServiceRepository;
 import com.homeserve.user.repository.ProviderVerificationEventRepository;
 import com.homeserve.user.storage.DocumentStorage;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -55,13 +64,48 @@ public class AdminProviderService {
             VerificationStatus status,
             int page,
             int size) {
+        return listProviders(status, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AdminProviderSummaryResponse> listProviders(
+            VerificationStatus status,
+            UUID serviceId,
+            String city,
+            int page,
+            int size) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "createdAt"));
 
-        Page<ProviderProfile> result = status == null
-                ? providerProfileRepository.findAll(pageable)
-                : providerProfileRepository.findByVerificationStatus(status, pageable);
+        Page<ProviderProfile> result;
+        if (serviceId == null && (city == null || city.isBlank())) {
+            result = status == null
+                    ? providerProfileRepository.findAll(pageable)
+                    : providerProfileRepository.findByVerificationStatus(status, pageable);
+        } else {
+            Specification<ProviderProfile> spec = (root, cq, cb) -> {
+                List<Predicate> predicates = new ArrayList<>();
+                if (status != null) {
+                    predicates.add(cb.equal(root.get("verificationStatus"), status));
+                }
+                if (city != null && !city.isBlank()) {
+                    String pattern = "%" + city.trim().toLowerCase(Locale.ROOT) + "%";
+                    predicates.add(cb.like(cb.lower(root.get("city")), pattern));
+                }
+                if (serviceId != null && cq != null) {
+                    Subquery<UUID> subquery = cq.subquery(UUID.class);
+                    Root<ProviderService> psRoot = subquery.from(ProviderService.class);
+                    subquery.select(psRoot.get("providerId"))
+                            .where(cb.and(
+                                    cb.equal(psRoot.get("providerId"), root.get("id")),
+                                    cb.equal(psRoot.get("serviceId"), serviceId)));
+                    predicates.add(cb.exists(subquery));
+                }
+                return cb.and(predicates.toArray(Predicate[]::new));
+            };
+            result = providerProfileRepository.findAll(spec, pageable);
+        }
 
         List<UUID> providerIds = result.getContent().stream().map(ProviderProfile::getId).toList();
         Map<UUID, List<ProviderServiceDto>> servicesByProvider = providerIds.isEmpty()
@@ -171,5 +215,16 @@ public class AdminProviderService {
                 .map(ProviderVerificationEventDto::from)
                 .toList();
         return AdminProviderDetailResponse.from(profile, services, documents, availability, history);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminProviderStatsResponse getStats() {
+        long totalProviders = providerProfileRepository.count();
+        Map<String, Long> byVerificationStatus = new LinkedHashMap<>();
+        for (VerificationStatus status : VerificationStatus.values()) {
+            byVerificationStatus.put(status.name(), providerProfileRepository.countByVerificationStatus(status));
+        }
+        long onlineCount = providerProfileRepository.countByOnlineTrue();
+        return new AdminProviderStatsResponse(totalProviders, byVerificationStatus, onlineCount);
     }
 }

@@ -1,6 +1,7 @@
 package com.homeserve.user.controller;
 
 import com.homeserve.user.dto.AdminProviderDetailResponse;
+import com.homeserve.user.dto.AdminProviderStatsResponse;
 import com.homeserve.user.dto.AdminProviderSummaryResponse;
 import com.homeserve.user.dto.PageResponse;
 import com.homeserve.user.dto.VerifyProviderRequest;
@@ -35,9 +36,16 @@ public class AdminProviderController {
     @GetMapping
     public PageResponse<AdminProviderSummaryResponse> listProviders(
             @RequestParam(required = false) VerificationStatus status,
+            @RequestParam(required = false) UUID serviceId,
+            @RequestParam(required = false) String city,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return adminProviderService.listProviders(status, page, size);
+        return adminProviderService.listProviders(status, serviceId, city, page, size);
+    }
+
+    @GetMapping("/stats")
+    public AdminProviderStatsResponse getStats() {
+        return adminProviderService.getStats();
     }
 
     @GetMapping("/{id}")

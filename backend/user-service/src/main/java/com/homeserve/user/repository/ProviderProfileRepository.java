@@ -24,6 +24,10 @@ public interface ProviderProfileRepository
 
     Page<ProviderProfile> findByVerificationStatus(VerificationStatus verificationStatus, Pageable pageable);
 
+    long countByVerificationStatus(VerificationStatus verificationStatus);
+
+    long countByOnlineTrue();
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
             UPDATE users.provider_profiles

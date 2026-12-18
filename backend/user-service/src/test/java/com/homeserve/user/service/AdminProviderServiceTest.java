@@ -190,4 +190,24 @@ class AdminProviderServiceTest {
         var detail = adminProviderService.getProviderDetail(profile.getId());
         assertThat(detail.services().get(0).serviceName()).isEqualTo("Unavailable service");
     }
+
+    @Test
+    void computesProviderVerificationAndOnlineStats() {
+        when(providerProfileRepository.count()).thenReturn(7L);
+        when(providerProfileRepository.countByVerificationStatus(VerificationStatus.PENDING)).thenReturn(2L);
+        when(providerProfileRepository.countByVerificationStatus(VerificationStatus.APPROVED)).thenReturn(3L);
+        when(providerProfileRepository.countByVerificationStatus(VerificationStatus.REJECTED)).thenReturn(1L);
+        when(providerProfileRepository.countByVerificationStatus(VerificationStatus.SUSPENDED)).thenReturn(1L);
+        when(providerProfileRepository.countByOnlineTrue()).thenReturn(2L);
+
+        var stats = adminProviderService.getStats();
+
+        assertThat(stats.totalProviders()).isEqualTo(7L);
+        assertThat(stats.onlineCount()).isEqualTo(2L);
+        assertThat(stats.byVerificationStatus())
+                .containsEntry("PENDING", 2L)
+                .containsEntry("APPROVED", 3L)
+                .containsEntry("REJECTED", 1L)
+                .containsEntry("SUSPENDED", 1L);
+    }
 }

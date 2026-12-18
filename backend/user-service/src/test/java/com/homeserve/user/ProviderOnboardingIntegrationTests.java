@@ -643,4 +643,70 @@ class ProviderOnboardingIntegrationTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Contact support"));
     }
+
+    @Test
+    void adminProviderStatsAndFilteredListRequireAdminAndReturnCounts() throws Exception {
+        UUID providerUserId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        String providerToken = issueToken(providerUserId, "PROVIDER", "Meena", "meena@example.com");
+        String customerToken = issueToken(UUID.randomUUID(), "CUSTOMER", "Anu", "anu@example.com");
+        String adminToken = issueToken(UUID.randomUUID(), "ADMIN", "Admin", "admin@homeserve.local");
+
+        when(catalogClient.getRequiredActiveService(serviceId))
+                .thenReturn(new CatalogClient.CatalogServiceItem(serviceId, "AC Service", "AC Repair", true));
+        when(catalogClient.getServiceSummaries(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(java.util.Map.of(serviceId,
+                        new CatalogClient.CatalogServiceItem(serviceId, "AC Service", "AC Repair", true)));
+
+        mockMvc.perform(post("/api/provider/profile")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Meena CoolTech",
+                                  "bio": "AC technician",
+                                  "experienceYears": 6,
+                                  "city": "Coimbatore",
+                                  "serviceRadiusKm": 15
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(put("/api/provider/services")
+                        .header("Authorization", "Bearer " + providerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"serviceId\":\"" + serviceId + "\"}]}"))
+                .andExpect(status().isOk());
+
+        // Anonymous and non-ADMIN are rejected on /api/admin/providers/stats
+        mockMvc.perform(get("/api/admin/providers/stats")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/providers/stats")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/providers/stats")
+                        .header("Authorization", "Bearer " + providerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/providers/stats")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalProviders").value(1))
+                .andExpect(jsonPath("$.byVerificationStatus.PENDING").value(1))
+                .andExpect(jsonPath("$.onlineCount").value(0));
+
+        mockMvc.perform(get("/api/admin/providers")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("serviceId", serviceId.toString())
+                        .param("city", "coimb"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].displayName").value("Meena CoolTech"));
+
+        mockMvc.perform(get("/api/admin/providers")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("serviceId", serviceId.toString())
+                        .param("city", "Madurai"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
 }

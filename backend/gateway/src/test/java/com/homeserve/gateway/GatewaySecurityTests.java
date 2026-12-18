@@ -138,12 +138,17 @@ class GatewaySecurityTests {
                 .uri("/api/auth/login")
                 .header("X-User-Id", "forged-user-id")
                 .header("X-User-Role", "ADMIN")
+                .header("X-Forwarded-For", "198.51.100.77, 203.0.113.9")
                 .exchange()
                 .expectStatus().isOk();
 
         assertThat(LAST_PATH.get()).isEqualTo("/api/auth/login");
         assertThat(LAST_HEADERS.get()).doesNotContainKey("x-user-id");
         assertThat(LAST_HEADERS.get()).doesNotContainKey("x-user-role");
+        assertThat(LAST_HEADERS.get().get("x-forwarded-for"))
+                .isNotNull()
+                .doesNotContain("198.51.100.77")
+                .doesNotContain("203.0.113.9");
     }
 
     @Test

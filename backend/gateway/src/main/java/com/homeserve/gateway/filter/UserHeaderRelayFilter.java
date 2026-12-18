@@ -12,19 +12,25 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.net.InetSocketAddress;
+
 @Component
 public class UserHeaderRelayFilter implements GlobalFilter, Ordered {
 
     public static final String USER_ID_HEADER = "X-User-Id";
     public static final String USER_ROLE_HEADER = "X-User-Role";
+    public static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        // Always strip client-supplied identity headers before setting trusted claims from the validated JWT.
+        String remoteIp = resolveRemoteIp(exchange.getRequest().getRemoteAddress());
+        // Always strip client-supplied identity and forwarding headers before setting trusted values.
         ServerHttpRequest strippedRequest = exchange.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove(USER_ID_HEADER);
                     headers.remove(USER_ROLE_HEADER);
+                    headers.remove(FORWARDED_FOR_HEADER);
+                    headers.set(FORWARDED_FOR_HEADER, remoteIp);
                 })
                 .build();
         ServerWebExchange sanitizedExchange = exchange.mutate().request(strippedRequest).build();
@@ -53,6 +59,13 @@ public class UserHeaderRelayFilter implements GlobalFilter, Ordered {
                 })
                 .build();
         return exchange.mutate().request(enriched).build();
+    }
+
+    private String resolveRemoteIp(InetSocketAddress remoteAddress) {
+        if (remoteAddress == null || remoteAddress.getAddress() == null) {
+            return "unknown";
+        }
+        return remoteAddress.getAddress().getHostAddress();
     }
 
     @Override

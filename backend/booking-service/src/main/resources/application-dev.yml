@@ -21,3 +21,5 @@ app:
     access-key: ${STORAGE_ACCESS_KEY:dev-storage-access-key}
     secret-key: ${STORAGE_SECRET_KEY:dev-storage-secret-key}
     region: ${STORAGE_REGION:us-east-1}
+  booking:
+    otp-secret: ${OTP_SECRET:dev-only-fake-otp-secret-change-in-prod-32chars}

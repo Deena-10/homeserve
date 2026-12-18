@@ -63,7 +63,7 @@ app:
   booking:
     max-images: ${BOOKING_MAX_IMAGES:5}
     max-file-bytes: ${BOOKING_MAX_FILE_BYTES:5242880}
-    otp-secret: ${OTP_SECRET:${app.jwt.secret}}
+    otp-secret: ${OTP_SECRET}
     otp-max-attempts: ${BOOKING_OTP_MAX_ATTEMPTS:5}
     request-expiry-minutes: ${BOOKING_REQUEST_EXPIRY_MINUTES:60}
     expiry-check-interval-ms: ${BOOKING_EXPIRY_CHECK_INTERVAL_MS:60000}

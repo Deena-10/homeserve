@@ -20,7 +20,7 @@ public class BookingOtpService {
     private final byte[] secretBytes;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public BookingOtpService(@Value("${app.booking.otp-secret:${app.jwt.secret}}") String otpSecret) {
+    public BookingOtpService(@Value("${app.booking.otp-secret}") String otpSecret) {
         if (otpSecret == null || otpSecret.isBlank()) {
             throw new IllegalStateException("app.booking.otp-secret must be configured");
         }

@@ -23,3 +23,5 @@ app:
     bucket: ${STORAGE_BUCKET}
     access-key: ${STORAGE_ACCESS_KEY}
     secret-key: ${STORAGE_SECRET_KEY}
+  booking:
+    otp-secret: ${OTP_SECRET}

@@ -271,6 +271,26 @@ public class BookingService {
         return new ImageDownload(image.getOriginalName(), image.getContentType(), bytes);
     }
 
+    @Transactional
+    public void deleteProblemPhoto(Jwt jwt, UUID bookingId, UUID imageId) {
+        UUID customerId = parseUserId(jwt);
+        Booking booking = bookingRepository.findByIdAndCustomerId(bookingId, customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+
+        if (booking.getStatus() != BookingStatus.REQUESTED && booking.getStatus() != BookingStatus.ACCEPTED) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "BOOKING_STATUS_LOCKED",
+                    "Photos can only be deleted while booking is REQUESTED or ACCEPTED");
+        }
+
+        BookingImage image = bookingImageRepository.findByIdAndBookingId(imageId, bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking image not found"));
+        String storageKey = image.getStorageKey();
+        bookingImageRepository.delete(image);
+        documentStorage.delete(storageKey);
+    }
+
     public record ImageDownload(String filename, String contentType, byte[] bytes) {
     }
 

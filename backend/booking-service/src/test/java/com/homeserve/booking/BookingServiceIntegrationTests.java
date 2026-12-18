@@ -43,6 +43,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -257,6 +258,21 @@ class BookingServiceIntegrationTests {
                         .header("Authorization", "Bearer " + customer2Token))
                 .andExpect(status().isNotFound());
 
+        // Customer 2 cannot delete customer 1's photo; customer 1 deletes one and frees a slot
+        mockMvc.perform(delete("/api/bookings/{id}/images/{imgId}", bookingId, uploadedImageId)
+                        .header("Authorization", "Bearer " + customer2Token))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/bookings/{id}/images/{imgId}", bookingId, uploadedImageId)
+                        .header("Authorization", "Bearer " + customer1Token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/bookings/{id}/images/{imgId}/file", bookingId, uploadedImageId)
+                        .header("Authorization", "Bearer " + customer1Token))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(multipart("/api/bookings/{id}/images", bookingId)
+                        .file(extraPng)
+                        .header("Authorization", "Bearer " + customer1Token))
+                .andExpect(status().isCreated());
+
         // Customer cancels booking with reason
         mockMvc.perform(post("/api/bookings/{id}/cancel", bookingId)
                         .header("Authorization", "Bearer " + customer1Token)
@@ -267,6 +283,11 @@ class BookingServiceIntegrationTests {
                 .andExpect(jsonPath("$.cancelReason").value("Schedule changed"))
                 .andExpect(jsonPath("$.completionOtp").isEmpty())
                 .andExpect(jsonPath("$.history.length()").value(2));
+
+        // Cannot delete photo after booking is cancelled -> 409
+        mockMvc.perform(delete("/api/bookings/{id}/images/{imgId}", bookingId, uploadedImageId)
+                        .header("Authorization", "Bearer " + customer1Token))
+                .andExpect(status().isConflict());
 
         // Cancelling a second time returns 409 CONFLICT
         mockMvc.perform(post("/api/bookings/{id}/cancel", bookingId)

@@ -42,3 +42,8 @@ app:
   seed-admin:
     email: ${ADMIN_EMAIL}
     password: ${ADMIN_PASSWORD}
+  rate-limit:
+    enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+    window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+    ip-max-requests: ${AUTH_RATE_LIMIT_IP_MAX:60}
+    email-max-requests: ${AUTH_RATE_LIMIT_EMAIL_MAX:10}

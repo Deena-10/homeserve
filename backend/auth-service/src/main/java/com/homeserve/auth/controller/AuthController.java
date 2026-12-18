@@ -6,7 +6,9 @@ import com.homeserve.auth.dto.LoginRequest;
 import com.homeserve.auth.dto.LogoutRequest;
 import com.homeserve.auth.dto.RefreshRequest;
 import com.homeserve.auth.dto.RegisterRequest;
+import com.homeserve.auth.service.AuthRateLimiter;
 import com.homeserve.auth.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,19 +28,29 @@ import java.util.UUID;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthRateLimiter authRateLimiter;
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<AuthResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpRequest) {
+        authRateLimiter.checkAuthAttempt(httpRequest, request.email());
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        authRateLimiter.checkAuthAttempt(httpRequest, request.email());
         return ResponseEntity.ok(authService.login(request));
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshRequest request) {
+    public ResponseEntity<AuthResponse> refresh(
+            @Valid @RequestBody RefreshRequest request,
+            HttpServletRequest httpRequest) {
+        authRateLimiter.checkAuthAttempt(httpRequest, null);
         return ResponseEntity.ok(authService.refresh(request));
     }
 

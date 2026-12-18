@@ -33,7 +33,7 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties({JwtProperties.class, AdminSeedProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, AdminSeedProperties.class, RateLimitProperties.class})
 public class SecurityConfig {
 
     @Bean

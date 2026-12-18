@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { CustomerLayout } from '../components/CustomerLayout';
+import { ChangePasswordSection } from '../components/ChangePasswordSection';
 import { RecentServicesSection } from '../components/RecentServicesSection';
 import { extractApiErrorMessage } from '../lib/authApi';
 import {
@@ -308,6 +309,8 @@ export function ProfilePage() {
             </>
           )}
         </section>
+
+        <ChangePasswordSection />
 
         <RecentServicesSection />
       </div>

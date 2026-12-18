@@ -43,12 +43,29 @@ export async function logoutSession(
   await apiClient.post('/api/auth/logout', { refreshToken });
 }
 
+export async function changePassword(payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  await apiClient.post('/api/auth/change-password', payload);
+}
+
 export function extractApiErrorMessage(
   error: unknown,
   fallback: string,
 ): string {
   if (!axios.isAxiosError<ApiErrorPayload>(error)) {
     return fallback;
+  }
+  if (error.response?.status === 429) {
+    const retryAfter = error.response.headers?.['retry-after'] as
+      string | undefined;
+    if (error.response.data?.message) {
+      return error.response.data.message;
+    }
+    return retryAfter
+      ? `Too many attempts. Please wait ${retryAfter} seconds and try again.`
+      : 'Too many attempts. Please wait a moment and try again.';
   }
   const data = error.response?.data;
   if (!data) {

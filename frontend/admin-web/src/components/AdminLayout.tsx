@@ -60,6 +60,15 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               <Link to="/" className={navLinkClass('/')}>
                 Dashboard
               </Link>
+              <Link to="/bookings" className={navLinkClass('/bookings')}>
+                Bookings
+              </Link>
+              <Link to="/users" className={navLinkClass('/users')}>
+                Users
+              </Link>
+              <Link to="/providers" className={navLinkClass('/providers')}>
+                Providers
+              </Link>
               <Link
                 to="/catalog/categories"
                 className={navLinkClass('/catalog/categories')}
@@ -71,9 +80,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                 className={navLinkClass('/catalog/services')}
               >
                 Services
-              </Link>
-              <Link to="/providers" className={navLinkClass('/providers')}>
-                Providers
               </Link>
             </nav>
           </div>

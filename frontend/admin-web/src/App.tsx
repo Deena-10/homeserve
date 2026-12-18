@@ -3,11 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ensureActiveSession, registerSessionExpiredHandler } from './lib/api';
+import { BookingsPage } from './pages/BookingsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProvidersPage } from './pages/ProvidersPage';
 import { ServicesPage } from './pages/ServicesPage';
+import { UsersPage } from './pages/UsersPage';
 
 const queryClient = new QueryClient();
 
@@ -63,6 +65,22 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="ADMIN">
                 <ProvidersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <BookingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <UsersPage />
               </ProtectedRoute>
             }
           />

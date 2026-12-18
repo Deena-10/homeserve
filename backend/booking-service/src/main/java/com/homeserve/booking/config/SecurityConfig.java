@@ -70,6 +70,7 @@ public class SecurityConfig {
                     }
                     auth.requestMatchers("/api/bookings/**").authenticated();
                     auth.requestMatchers("/api/provider/**").hasRole("PROVIDER");
+                    auth.requestMatchers("/api/admin/**").hasRole("ADMIN");
                     auth.anyRequest().denyAll();
                 })
                 .oauth2ResourceServer(oauth2 -> oauth2

@@ -6,6 +6,7 @@ import com.homeserve.booking.entity.BookingStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface BookingRepository extends JpaRepository<Booking, UUID> {
+public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificationExecutor<Booking> {
 
     Optional<Booking> findByIdAndCustomerId(UUID id, UUID customerId);
 
@@ -69,6 +70,32 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             @Param("providerId") UUID providerId,
             @Param("scheduledStart") Instant scheduledStart,
             @Param("scheduledEnd") Instant scheduledEnd);
+
+    @Query("""
+            SELECT COUNT(b) > 0 FROM Booking b
+             WHERE b.providerId = :providerId
+               AND b.id <> :excludeBookingId
+               AND b.status IN (
+                   com.homeserve.booking.entity.BookingStatus.ACCEPTED,
+                   com.homeserve.booking.entity.BookingStatus.PROVIDER_ON_THE_WAY,
+                   com.homeserve.booking.entity.BookingStatus.IN_PROGRESS
+               )
+               AND b.scheduledStart < :scheduledEnd
+               AND b.scheduledEnd > :scheduledStart
+            """)
+    boolean existsOverlappingActiveBookingExcluding(
+            @Param("providerId") UUID providerId,
+            @Param("excludeBookingId") UUID excludeBookingId,
+            @Param("scheduledStart") Instant scheduledStart,
+            @Param("scheduledEnd") Instant scheduledEnd);
+
+    List<Booking> findByCreatedAtBetweenOrderByCreatedAtAsc(Instant from, Instant to);
+
+    List<Booking> findByProviderUserIdAndStatusAndUpdatedAtBetweenOrderByUpdatedAtDesc(
+            UUID providerUserId,
+            BookingStatus status,
+            Instant from,
+            Instant to);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

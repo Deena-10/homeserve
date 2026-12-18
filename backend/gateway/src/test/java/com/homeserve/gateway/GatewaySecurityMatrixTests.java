@@ -147,6 +147,21 @@ class GatewaySecurityMatrixTests {
                 .expectBody()
                 .jsonPath("$.status").isEqualTo(405)
                 .jsonPath("$.error").isEqualTo("METHOD_NOT_ALLOWED");
+
+        // 401/403 security responses and 200 routed responses include CORS headers without duplicates
+        webTestClient.get().uri("/api/users/me")
+                .header("Origin", "http://localhost:5173")
+                .header("Authorization", "Bearer invalid-token")
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:5173");
+
+        webTestClient.get().uri("/api/users/me")
+                .header("Origin", "http://localhost:5173")
+                .header("Authorization", "Bearer " + customerToken)
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:5173");
     }
 
     private String token(String role) throws Exception {

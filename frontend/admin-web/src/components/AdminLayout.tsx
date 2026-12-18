@@ -81,6 +81,12 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               >
                 Services
               </Link>
+              <Link
+                to="/change-password"
+                className={navLinkClass('/change-password')}
+              >
+                Password
+              </Link>
             </nav>
           </div>
           <div className="flex items-center gap-3">

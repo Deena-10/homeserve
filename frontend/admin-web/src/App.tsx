@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { ensureActiveSession, registerSessionExpiredHandler } from './lib/api';
 import { BookingsPage } from './pages/BookingsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
+import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProvidersPage } from './pages/ProvidersPage';
@@ -81,6 +82,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="ADMIN">
                 <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/change-password"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <ChangePasswordPage />
               </ProtectedRoute>
             }
           />

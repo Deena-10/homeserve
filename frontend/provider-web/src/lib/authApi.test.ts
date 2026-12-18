@@ -45,4 +45,23 @@ describe('extractApiErrorMessage', () => {
       'Fallback',
     );
   });
+
+  it('formats 429 rate limit responses with Retry-After', () => {
+    const rateErr = new AxiosError(
+      'Too many requests',
+      'ERR_BAD_REQUEST',
+      undefined,
+      undefined,
+      {
+        data: {},
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: { 'retry-after': '60' },
+        config: { headers: new AxiosHeaders() },
+      },
+    );
+    expect(extractApiErrorMessage(rateErr, 'Fallback')).toBe(
+      'Too many attempts. Please wait 60 seconds and try again.',
+    );
+  });
 });

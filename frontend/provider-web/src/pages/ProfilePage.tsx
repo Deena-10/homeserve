@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ProviderLayout } from '../components/ProviderLayout';
+import { ChangePasswordSection } from '../components/ChangePasswordSection';
 import {
   fetchMyAccountProfile,
   fetchMyProviderProfile,
@@ -250,6 +251,8 @@ export function ProfilePage() {
             </div>
           )}
         </section>
+
+        <ChangePasswordSection />
       </div>
     </ProviderLayout>
   );

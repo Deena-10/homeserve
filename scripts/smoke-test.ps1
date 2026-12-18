@@ -68,7 +68,7 @@ function Invoke-RawHttp {
         [string]$Path,
         [string]$Token = $null,
         $Body = $null,
-        [string]$RawBody = $null,
+        $RawBody = $null,
         [string]$ContentType = 'application/json',
         [hashtable]$ExtraHeaders = @{}
     )
@@ -170,6 +170,9 @@ if ([string]::IsNullOrWhiteSpace($adminEmail) -or [string]::IsNullOrWhiteSpace($
 }
 
 $runTag = ([guid]::NewGuid().ToString('N')).Substring(0, 8)
+$rng = New-Object System.Random
+$custPhone = "9" + $rng.Next(100000000, 999999999).ToString()
+$provPhone = "8" + $rng.Next(100000000, 999999999).ToString()
 $custEmail = "smoke.cust.$runTag@example.com"
 $provEmail = "smoke.prov.$runTag@example.com"
 $pass1 = 'SmokePass123!'
@@ -221,7 +224,7 @@ try {
         $reg = Invoke-RawHttp -Method 'POST' -Path '/api/auth/register' -Body @{
             name     = 'Smoke Customer'
             email    = $custEmail
-            phone    = '9111111111'
+            phone    = $custPhone
             password = $pass1
             role     = 'CUSTOMER'
         }
@@ -267,7 +270,7 @@ try {
         $r404 = Invoke-RawHttp -Method 'GET' -Path '/api/catalog/services/00000000-0000-0000-0000-000000000000'
         Assert-True ($r404.Status -eq 404 -and $r404.Json.status -eq 404 -and -not [string]::IsNullOrWhiteSpace($r404.Json.message)) "404 check failed: $($r404.Status) $($r404.Text)"
 
-        $r405 = Invoke-RawHttp -Method 'DELETE' -Path '/api/catalog/categories'
+        $r405 = Invoke-RawHttp -Method 'DELETE' -Path '/api/users/me' -Token $state.custToken
         Assert-True ($r405.Status -eq 405 -and $r405.Json.status -eq 405) "405 check failed: $($r405.Status) $($r405.Text)"
 
         $r415 = Invoke-RawHttp -Method 'POST' -Path '/api/auth/login' -RawBody 'plain' -ContentType 'text/plain'
@@ -303,7 +306,7 @@ try {
         $reg = Invoke-RawHttp -Method 'POST' -Path '/api/auth/register' -Body @{
             name     = 'Smoke Provider'
             email    = $provEmail
-            phone    = '9222222222'
+            phone    = $provPhone
             password = $pass1
             role     = 'PROVIDER'
         }

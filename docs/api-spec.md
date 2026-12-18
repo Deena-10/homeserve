@@ -2,7 +2,7 @@
 
 This document tracks the endpoints currently implemented in the repository.
 
-Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
+Standard JSON error body (returned for `400`, `401`, `403`, `404`, `405`, `409`, `415`, `422`, `429`, `500` by all services and the gateway, with no stack traces or internal URLs):
 
 ```json
 {
@@ -22,7 +22,7 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 - Public routes through gateway: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/catalog/**`, `GET /api/providers/**`, `OPTIONS /**`
 - `/api/admin/**` requires role `ADMIN`
 - All other routed `/api/**` paths require a valid HS256 Bearer JWT (`iss=homeserve-auth`)
-- On every request, `gateway` removes any client-supplied `X-User-Id` and `X-User-Role` headers and sets them from validated JWT claims before forwarding (while keeping `Authorization`)
+- On every request, `gateway` removes any client-supplied `X-User-Id`, `X-User-Role`, `X-Forwarded-For`, and `Forwarded` headers, sets `X-User-Id` and `X-User-Role` from validated JWT claims, and sets `X-Forwarded-For` from the real socket remote address before forwarding (while keeping `Authorization`)
 - `/internal/**` is never routed (`404`)
 
 ### Configured Route Forwarding
@@ -38,9 +38,9 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 
 | Method | Path | Access | Request / Params | Response |
 |---|---|---|---|---|
-| `POST` | `/api/auth/register` | public | `{ name, email, phone, password (8..72), role (CUSTOMER \| PROVIDER) }` | `201 AuthResponse` |
-| `POST` | `/api/auth/login` | public | `{ email, password }` | `200 AuthResponse` |
-| `POST` | `/api/auth/refresh` | public | `{ refreshToken }` (rotated; reuse revokes all user tokens) | `200 AuthResponse` |
+| `POST` | `/api/auth/register` | public | `{ name, email, phone, password (8..72), role (CUSTOMER \| PROVIDER) }` (rate-limited: `429` + `Retry-After`) | `201 AuthResponse` |
+| `POST` | `/api/auth/login` | public | `{ email, password }` (rate-limited by IP and email: `429` + `Retry-After`) | `200 AuthResponse` |
+| `POST` | `/api/auth/refresh` | public | `{ refreshToken }` (rotated; reuse revokes all user tokens; rate-limited: `429` + `Retry-After`) | `200 AuthResponse` |
 | `POST` | `/api/auth/logout` | authenticated | `{ refreshToken }` | `204 No Content` |
 | `POST` | `/api/auth/change-password` | authenticated | `{ currentPassword, newPassword (8..72) }` | `204 No Content` |
 
@@ -48,8 +48,9 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 
 | Method | Path | Access | Request / Params | Response |
 |---|---|---|---|---|
-| `GET` | `/api/admin/auth/users` | `ADMIN` | `?role=&status=&q=&page=0&size=20` | `200 PageResponse<UserSummaryResponse>` |
-| `PATCH` | `/api/admin/auth/users/{id}/status` | `ADMIN` | `{ status: ACTIVE \| BLOCKED }` | `200 UserSummaryResponse` |
+| `GET` | `/api/admin/auth/users` | `ADMIN` | `?role=&status=&q=&page=0&size=20` (max size `100`) | `200 PageResponse<UserSummaryResponse>` |
+| `PATCH` | `/api/admin/auth/users/{id}/status` | `ADMIN` | `{ status: ACTIVE \| BLOCKED, reason? }`; cannot block self or any `ADMIN` (`409`) | `200 UserSummaryResponse` |
+| `GET` | `/api/admin/auth/stats` | `ADMIN` | Counts of registered accounts by role and status | `200 AdminAuthStatsResponse` |
 | `GET` | `/internal/users/{id}` | `INTERNAL_API_KEY` | Lookup registered user identity and phone for `booking-service` | `200 InternalUserResponse` |
 
 ## user-service (`8082`)
@@ -94,7 +95,8 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 
 | Method | Path | Access | Request / Params | Response |
 |---|---|---|---|---|
-| `GET` | `/api/admin/providers` | `ADMIN` | `?status=&page=0&size=20` (includes `resubmitted` flag) | `200 PageResponse<AdminProviderSummaryResponse>` |
+| `GET` | `/api/admin/providers` | `ADMIN` | `?status=&serviceId=&city=&page=0&size=20` (includes `resubmitted` flag) | `200 PageResponse<AdminProviderSummaryResponse>` |
+| `GET` | `/api/admin/providers/stats` | `ADMIN` | Counts by verification status (`PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED`) and `onlineCount` | `200 AdminProviderStatsResponse` |
 | `GET` | `/api/admin/providers/{id}` | `ADMIN` | Full onboarding detail including services, documents, availability, and `verificationHistory` | `200 AdminProviderDetailResponse` |
 | `GET` | `/api/admin/providers/{id}/documents/{docId}/file` | `ADMIN` | Streams provider document bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
 | `PATCH` | `/api/admin/providers/{id}/verification` | `ADMIN` | `{ status (APPROVED \| REJECTED \| SUSPENDED), remarks? }`; `APPROVED` checks displayName, city, bio, >= 1 service, and >= 1 `ID_PROOF` document (`422` returns `unmetRequirements` list) | `200 AdminProviderDetailResponse` |
@@ -148,6 +150,7 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `POST` | `/api/bookings/{id}/cancel` | `CUSTOMER` / assigned `PROVIDER` | `{ reason (3..500) }`; allowed before `IN_PROGRESS` | `200 BookingDetailResponse` |
 | `POST` | `/api/bookings/{id}/images` | `CUSTOMER` (owner) | `multipart/form-data`: `file` (PDF/JPEG/PNG by magic bytes, max 5 MB, max 5 photos per booking) | `201 BookingImageDto` |
 | `GET` | `/api/bookings/{id}/images/{imageId}/file` | participant / `ADMIN` | Streams photo bytes (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) | `200 byte[]` |
+| `DELETE` | `/api/bookings/{id}/images/{imageId}` | `CUSTOMER` (owner) | Deletes photo (`REQUESTED` or `ACCEPTED` only) and removes object from storage | `204 No Content` |
 | `GET` | `/api/bookings/{id}/invoice` | `CUSTOMER` owner / assigned `PROVIDER` | Immutable snapshot invoice (`HS-<year>-<6 digits>`, `paymentNote: Pay on service`) created on `COMPLETED` | `200 InvoiceResponse` |
 | `POST` | `/api/bookings/{id}/review` | `CUSTOMER` (owner) | `{ rating (1..5), comment? }`; allowed once on `COMPLETED` booking, calls `user-service` rating update | `201 ReviewDto` |
 | `GET` | `/api/bookings/{id}/review` | `CUSTOMER` / assigned `PROVIDER` | Read review for booking | `200 ReviewDto` |
@@ -162,6 +165,17 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `POST` | `/api/provider/bookings/{id}/status` | assigned `PROVIDER` | `{ status (PROVIDER_ON_THE_WAY \| IN_PROGRESS \| COMPLETED), otp?, note?, finalPrice? }`; `COMPLETED` requires valid OTP (max 5 attempts) and generates invoice | `200 BookingDetailResponse` |
 | `GET` | `/api/provider/bookings/recent-customers` | `PROVIDER` | `?page=0&size=20`; distinct customers from `COMPLETED` jobs (`name`, `city`, `lastServiceDate`, `completedJobsCount`) | `200 PageResponse<RecentCustomerDto>` |
 | `GET` | `/api/provider/reviews` | `PROVIDER` | `?page=0&size=20`; caller's customer reviews | `200 PageResponse<ReviewDto>` |
+| `GET` | `/api/provider/earnings` | `PROVIDER` | `?from=&to=&groupBy=day\|week\|month`; billed total, job count, average, grouped series, completed jobs | `200 ProviderEarningsResponse` |
+
+### Admin Bookings & Stats Endpoints
+
+| Method | Path | Access | Request / Params | Response |
+|---|---|---|---|---|
+| `GET` | `/api/admin/bookings` | `ADMIN` | `?status=&from=&to=&city=&serviceId=&providerId=&customerId=&q=&page=0&size=20` (max size `100`) | `200 PageResponse<BookingSummaryResponse>` |
+| `GET` | `/api/admin/bookings/{id}` | `ADMIN` | Full booking detail with snapshots, timeline, invoice, and review | `200 AdminBookingDetailResponse` |
+| `PATCH` | `/api/admin/bookings/{id}/assign` | `ADMIN` | `{ providerId, reason? }`; validates `APPROVED`, service match, city match, no time overlap; `REQUESTED`/`ACCEPTED` only | `200 AdminBookingDetailResponse` |
+| `POST` | `/api/admin/bookings/{id}/cancel` | `ADMIN` | `{ reason (3..500) }`; cancels active booking with history event | `200 AdminBookingDetailResponse` |
+| `GET` | `/api/admin/stats/bookings` | `ADMIN` | `?from=&to=`; counts by status, total revenue, cancellation rate, top 5 services, bookings per day | `200 AdminBookingStatsResponse` |
 
 ### Common Infrastructure Endpoints (all four backend services)
 

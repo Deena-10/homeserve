@@ -1,6 +1,6 @@
 # HomeServe Postman Collection
 
-Collection and environment template covering the REST endpoints for Modules 1 through 4 through the API gateway (`http://localhost:8080`).
+Collection and environment template covering the REST endpoints for Modules 1 through 9 through the API gateway (`http://localhost:8080`).
 
 ## Files
 
@@ -28,3 +28,5 @@ Collection and environment template covering the REST endpoints for Modules 1 th
    - Run **Customer - Create Booking** (generates future `scheduledStart`, saves `bookingId` and `completionOtp`), optionally **Customer - Upload Booking Photo**, **Customer - My Bookings**, and **Get Booking Detail**.
    - Run **Provider - List Open Requests**, **Provider - Accept Booking**, **Provider - Mark On The Way**, **Provider - Start Work**, and **Provider - Complete Job With OTP** (submits `{{completionOtp}}` and creates the invoice).
    - Run **Get Booking Invoice**, **Customer - Submit Review**, **Provider - My Reviews**, and **Provider - Recent Customers**.
+6. **6. Admin Operations, Earnings and Hardening (Modules 8-9)**:
+   - Run **Customer - Delete Booking Photo**, **Provider - Earnings Summary**, **Admin - List All Bookings**, **Admin - Get Booking Detail**, **Admin - Assign Provider to Booking**, **Admin - Cancel Booking**, **Admin - Booking Stats**, **Admin - Provider Stats**, and **Admin - Auth Stats**.

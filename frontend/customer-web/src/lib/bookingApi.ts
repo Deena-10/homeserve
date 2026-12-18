@@ -88,6 +88,13 @@ export async function downloadBookingImage(
   window.URL.revokeObjectURL(url);
 }
 
+export async function deleteBookingImage(
+  bookingId: string,
+  imageId: string,
+): Promise<void> {
+  await apiClient.delete(`/api/bookings/${bookingId}/images/${imageId}`);
+}
+
 export async function fetchBookingInvoice(
   bookingId: string,
 ): Promise<InvoiceDto> {

@@ -249,4 +249,78 @@ describe('BookingDetailPage', () => {
     });
     expect(await screen.findByText('Rating: 5 / 5')).toBeInTheDocument();
   });
+
+  it('allows deleting a problem photo while booking is REQUESTED', async () => {
+    vi.spyOn(bookingApi, 'fetchBookingDetail').mockResolvedValue({
+      id: 'bk-photo',
+      customerId: 'u-1',
+      customerName: 'Asha',
+      customerPhone: '9000000001',
+      providerId: null,
+      providerName: null,
+      serviceId: 'svc-1',
+      serviceName: 'Fan Install',
+      categoryName: 'Electrical',
+      priceType: 'FIXED',
+      estimatedPrice: 500,
+      finalPrice: null,
+      scheduledStart: '2026-12-20T10:00:00Z',
+      scheduledEnd: '2026-12-20T11:00:00Z',
+      city: 'Coimbatore',
+      addressSnapshot: {
+        id: 'addr-1',
+        label: 'Home',
+        line1: '12 RS Puram',
+        line2: null,
+        city: 'Coimbatore',
+        state: 'Tamil Nadu',
+        pincode: '641002',
+        latitude: null,
+        longitude: null,
+      },
+      problemDescription: 'Fan loose',
+      status: 'REQUESTED',
+      cancelReason: null,
+      completionOtp: '123456',
+      images: [
+        {
+          id: 'img-1',
+          bookingId: 'bk-photo',
+          originalName: 'fan.png',
+          contentType: 'image/png',
+          sizeBytes: 2048,
+          uploadedBy: 'u-1',
+          createdAt: '2026-12-16T10:00:00Z',
+        },
+      ],
+      history: [],
+      createdAt: '2026-12-16T10:00:00Z',
+      updatedAt: '2026-12-16T10:00:00Z',
+    });
+
+    const deleteSpy = vi
+      .mocked(vi.spyOn(bookingApi, 'deleteBookingImage'))
+      .mockResolvedValue();
+
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <MemoryRouter initialEntries={['/bookings/bk-photo']}>
+          <Routes>
+            <Route path="/bookings/:id" element={<BookingDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText(/fan\.png/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => {
+      expect(deleteSpy).toHaveBeenCalledWith('bk-photo', 'img-1');
+    });
+  });
 });

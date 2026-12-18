@@ -8,6 +8,7 @@ import { CustomerLayout } from '../components/CustomerLayout';
 import { extractApiErrorMessage } from '../lib/authApi';
 import {
   cancelBooking,
+  deleteBookingImage,
   downloadBookingImage,
   fetchBookingDetail,
   fetchBookingReview,
@@ -140,6 +141,21 @@ export function BookingDetailPage() {
     },
   });
 
+  const deleteImageMutation = useMutation({
+    mutationFn: (imageId: string) => deleteBookingImage(id ?? '', imageId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['booking-detail', id] });
+      setActionError(null);
+      setActionMessage('Photo deleted.');
+    },
+    onError: (err) => {
+      setActionMessage(null);
+      setActionError(
+        extractApiErrorMessage(err, 'Unable to delete photo right now.'),
+      );
+    },
+  });
+
   const handlePhotoSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!selectedPhoto) {
@@ -155,6 +171,9 @@ export function BookingDetailPage() {
     booking?.status === 'REQUESTED' ||
     booking?.status === 'ACCEPTED' ||
     booking?.status === 'PROVIDER_ON_THE_WAY';
+
+  const canDeletePhotos =
+    booking?.status === 'REQUESTED' || booking?.status === 'ACCEPTED';
 
   const canUploadMorePhotos =
     booking != null &&
@@ -451,19 +470,31 @@ export function BookingDetailPage() {
                         {img.originalName} ({Math.ceil(img.sizeBytes / 1024)}{' '}
                         KB)
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void downloadBookingImage(
-                            booking.id,
-                            img.id,
-                            img.originalName,
-                          );
-                        }}
-                        className="rounded border border-slate-300 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        Download
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void downloadBookingImage(
+                              booking.id,
+                              img.id,
+                              img.originalName,
+                            );
+                          }}
+                          className="rounded border border-slate-300 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Download
+                        </button>
+                        {canDeletePhotos && (
+                          <button
+                            type="button"
+                            disabled={deleteImageMutation.isPending}
+                            onClick={() => deleteImageMutation.mutate(img.id)}
+                            className="rounded border border-red-300 px-2.5 py-1 font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>

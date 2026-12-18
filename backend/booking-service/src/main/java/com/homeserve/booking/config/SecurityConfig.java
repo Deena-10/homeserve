@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -68,6 +69,14 @@ public class SecurityConfig {
                     if (swaggerEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
+                    auth.requestMatchers(HttpMethod.POST, "/api/bookings", "/api/bookings/*/images", "/api/bookings/*/review")
+                            .hasRole("CUSTOMER");
+                    auth.requestMatchers(HttpMethod.DELETE, "/api/bookings/*/images/*")
+                            .hasRole("CUSTOMER");
+                    auth.requestMatchers(HttpMethod.GET, "/api/bookings/my", "/api/bookings/*/invoice", "/api/bookings/*/review")
+                            .hasAnyRole("CUSTOMER", "PROVIDER");
+                    auth.requestMatchers(HttpMethod.POST, "/api/bookings/*/cancel")
+                            .hasAnyRole("CUSTOMER", "PROVIDER");
                     auth.requestMatchers("/api/bookings/**").authenticated();
                     auth.requestMatchers("/api/provider/**").hasRole("PROVIDER");
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");

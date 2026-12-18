@@ -20,8 +20,15 @@ spring:
     default-schema: catalog
     create-schemas: true
 
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+
 server:
   port: ${PORT:8083}
+  error:
+    include-stacktrace: never
 
 management:
   endpoints:

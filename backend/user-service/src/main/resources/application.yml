@@ -24,8 +24,15 @@ spring:
     default-schema: users
     create-schemas: true
 
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+
 server:
   port: ${PORT:8082}
+  error:
+    include-stacktrace: never
 
 management:
   endpoints:

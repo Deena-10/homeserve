@@ -70,6 +70,7 @@ public class SecurityConfig {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
                     auth.requestMatchers(HttpMethod.GET, "/api/providers/**").permitAll();
+                    auth.requestMatchers("/api/users/me/addresses/**").hasRole("CUSTOMER");
                     auth.requestMatchers("/api/users/**").authenticated();
                     auth.requestMatchers("/api/provider/**").hasRole("PROVIDER");
                     auth.requestMatchers("/api/admin/providers/**").hasRole("ADMIN");

@@ -1,6 +1,6 @@
 # gateway
 
-Reactive API Gateway for HomeServe built with Spring Cloud Gateway WebFlux. Validates HS256 JWTs (`iss=homeserve-auth`), strips client-supplied `X-User-Id` and `X-User-Role` headers and sets them from validated claims, enforces route authorization and CORS, and never routes `/internal/**`.
+Reactive API Gateway for HomeServe built with Spring Cloud Gateway WebFlux. Validates HS256 JWTs (`iss=homeserve-auth`), strips client-supplied `X-User-Id`, `X-User-Role`, `X-Forwarded-For`, and `Forwarded` headers, sets identity headers from validated claims and `X-Forwarded-For` from the real socket remote address, enforces route authorization and CORS, returns standard JSON error bodies without stack traces, and never routes `/internal/**`.
 
 - Port: `8080` (override with `PORT`)
 - Schema: none

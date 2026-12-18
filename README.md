@@ -1,29 +1,42 @@
 # HomeServe
 
-HomeServe is a multi-role home service marketplace platform where customers book home services (electrical, plumbing, painting, cleaning, carpentry, AC repair, pest control), providers accept and fulfill jobs, and administrators manage the service catalog, provider verification, and platform operations.
+HomeServe is a multi-role home service marketplace platform where customers browse and book home services (electrical, plumbing, painting, cleaning, carpentry, AC repair, pest control), providers verify their profiles and fulfill jobs, and administrators operate the catalog, provider approvals, bookings, and users.
 
 - Region: India (primary target: Tamil Nadu)
 - Currency: INR
 - Timezone: Asia/Kolkata (timestamps stored in UTC as `TIMESTAMPTZ`)
 
-## Roles
+## MVP Features by Role
 
-| Role | Responsibility | Client App |
-|---|---|---|
-| `CUSTOMER` | Browse catalog, manage addresses, book services, track jobs, submit reviews | `frontend/customer-web` |
-| `PROVIDER` | Onboard with verification documents, configure offered services and availability, accept/complete jobs, view earnings | `frontend/provider-web` |
-| `ADMIN` | Approve/reject providers, manage categories and services, monitor/assign bookings, block/unblock users | `frontend/admin-web` |
+- Customer (`frontend/customer-web`, port `5173`):
+  - Register, login, refresh rotation, logout, and change password
+  - Manage profile and saved addresses (single default enforced in PostgreSQL)
+  - Browse active categories, search services, inspect verified providers with ratings
+  - Book services with problem photos (uploaded to S3, deletable while `REQUESTED` or `ACCEPTED`), view completion OTP, track status timeline, cancel with reason
+  - Print / save snapshot invoices (`Pay on service`) and submit one 1-5 star review per completed booking
+
+- Provider (`frontend/provider-web`, port `5174`):
+  - Register, complete onboarding (profile, offered catalog services, weekly availability, PDF/JPEG/PNG verification document uploads), view live approval checklist, resubmit after rejection, toggle online status
+  - View redacted open requests matching city and offered services, accept atomically (race-safe with overlap checks), reject, update progress, complete jobs using the customer's 6-digit OTP
+  - View job history, recent customers, customer reviews, billed earnings summary with day/week/month grouping, printable invoices, and My Profile / change password
+
+- Admin (`frontend/admin-web`, port `5175`):
+  - Dashboard overview with booking, provider, and user summary cards plus analytics charts
+  - Category and service CRUD with soft deactivation
+  - Provider verification review queue with completeness checklist, document download, and audit timeline
+  - Bookings management with search/filters, detail view, eligible-provider assignment/reassignment, and cancellation
+  - User account management with role/status filtering and block/unblock controls (protecting admin accounts and self)
 
 ## Architecture
 
-HomeServe uses a capability-based microservices architecture behind a single API Gateway. Frontends communicate exclusively with the gateway; services do not share database schemas or define cross-service foreign keys.
+Frontends talk exclusively to the Spring Cloud Gateway (`:8080`). Backend services never share database schemas or define cross-service foreign keys; internal lookups (`/internal/**`) are never routed by the gateway and require `X-Internal-Api-Key`.
 
 ```text
 React Apps: customer-web (:5173) | provider-web (:5174) | admin-web (:5175)
                                     |
-                                  HTTPS/REST
+                                 HTTP/REST
                                     |
-                     API Gateway (Spring Cloud Gateway :8080)
+                     API Gateway (WebFlux :8080)
                                     |
      +-------------------+-------------------+-------------------+
      |                   |                   |                   |
@@ -31,34 +44,24 @@ auth-service        user-service      catalog-service     booking-service
    (:8081)             (:8082)             (:8083)             (:8084)
      |                   |                   |                   |
      +-------------------+-------------------+-------------------+
-                                    |
-          PostgreSQL 17 (schemas: auth, users, catalog, booking)
+             |                                       |
+ PostgreSQL 17 (127.0.0.1:5433)            RustFS S3 (:9000 internal)
+ schemas: auth, users, catalog, booking    private bucket: homeserve-uploads
 ```
 
-### Services
+Detailed references:
 
-| Service | Port | Schema | Ownership |
-|---|---|---|---|
-| `gateway` | 8080 | none | Routing, CORS, JWT validation, `X-User-Id` and `X-User-Role` header propagation |
-| `auth-service` | 8081 | `auth` | Credentials, roles, account status, BCrypt password hashing, JWT and refresh token rotation |
-| `user-service` | 8082 | `users` | Lazy user profiles, customer addresses, provider profiles, offered services, verification documents, availability |
-| `catalog-service` | 8083 | `catalog` | Service categories and service definitions (`FIXED`, `HOURLY`, `PER_SQFT`, `QUOTE`) |
-| `booking-service` | 8084 | `booking` | Bookings with price/address snapshots, status history, problem images, completion OTP, reviews |
-
-### Architectural Constraints
-
-- **Database isolation:** Single PostgreSQL 17 instance with one dedicated schema per service (`auth`, `users`, `catalog`, `booking`). Cross-service references use plain `UUID` columns without foreign keys or cross-schema joins.
-- **Snapshot integrity:** Bookings persist service name, pricing metadata, and address snapshots at booking time so later catalog or profile edits do not alter historical records.
-- **Stateless services:** No local HTTP session state and no local disk persistence for uploads; documents and booking photos use an S3-compatible object store (MinIO locally).
-- **Synchronous MVP integration:** Services communicate over REST (`WebClient`) for internal lookups (`/internal/**`, secured with `INTERNAL_API_KEY` and blocked at the gateway). Asynchronous Kafka events (`notification-service`) and Razorpay payments (`payment-service`) are scoped for post-MVP phases.
-- **Schema governance:** Flyway manages all schema changes (`ddl-auto: validate` in Hibernate).
+- API contracts: [docs/api-spec.md](docs/api-spec.md)
+- Architecture, production env vars, and known limitations: [docs/architecture.md](docs/architecture.md)
+- Postman collection and environment: [docs/postman/README.md](docs/postman/README.md)
+- Helper scripts: [scripts/README.md](scripts/README.md)
 
 ## Tech Stack
 
-- **Backend:** Java 21 (Eclipse Temurin), Spring Boot 3.5.x, Spring Cloud Gateway, Spring Security (JWT + BCrypt), Spring Data JPA, Spring Validation, Spring Boot Actuator, Flyway, Lombok, MapStruct, springdoc-openapi
-- **Frontend:** React 18, TypeScript (strict mode), Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query, Axios, React Hook Form, Zod, Zustand
-- **Data and Storage:** PostgreSQL 17, MinIO (S3-compatible object storage), Redis and Apache Kafka (post-MVP)
-- **Testing and Tooling:** JUnit 5, Mockito, Testcontainers (PostgreSQL), Vitest, React Testing Library, ESLint, Prettier, Docker, Docker Compose, GitHub Actions
+- Backend: Java 21, Spring Boot 3.5.x, Spring Cloud Gateway (WebFlux), Spring Security OAuth2 Resource Server (HS256 JWT + BCrypt), Spring Data JPA, Flyway, AWS SDK S3 v2 (`RestClient` for internal HTTP)
+- Frontend: React 18, TypeScript (strict), Vite, Tailwind CSS, React Router, TanStack Query, Axios, React Hook Form, Zod, Zustand, Recharts (`admin-web`)
+- Data & Storage: PostgreSQL 17, RustFS (`rustfs/rustfs:1.0.7`)
+- Testing: JUnit 5, Mockito, Testcontainers (PostgreSQL), Vitest, React Testing Library, Playwright (`frontend/e2e`), GitHub Actions
 
 ## Repository Structure
 
@@ -73,69 +76,93 @@ homeserve/
 |-- frontend/
 |   |-- customer-web/
 |   |-- provider-web/
-|   `-- admin-web/
+|   |-- admin-web/
+|   `-- e2e/
 |-- infrastructure/
 |   |-- docker-compose.yml
-|   |-- docker-compose.prod.yml
-|   `-- postgres/
-|       `-- init.sql
+|   `-- postgres/init.sql
 |-- docs/
-|-- .github/
-|   `-- workflows/
-`-- .env.example
+|   |-- api-spec.md
+|   |-- architecture.md
+|   `-- postman/
+`-- scripts/
 ```
 
-## Current Status
+## Running Locally
 
-Modules 0 through 7 are complete on branch `restructure`.
+Prerequisites: JDK 21, Node.js 24+, Docker with Docker Compose.
 
-- Completed: Phase 0 foundation; Module 1 authentication, HS256 JWT + refresh token rotation, gateway JWT validation/header relay, and frontend auth flows across `customer-web`, `provider-web`, and `admin-web`; Module 2 lazy user profile creation, customer addresses with single default management, and `customer-web` profile/address pages; Module 3 service catalog with 7 seeded categories, sample services, public search/detail in `customer-web`, and admin category/service CRUD in `admin-web`; Module 4 provider onboarding, S3 document verification via `rustfs/rustfs:1.0.7`, admin provider verification in `admin-web`, and approved provider listings in `customer-web`; Module 5 booking creation in `booking-service` and `customer-web` with service/price/address snapshots, completion OTP hashing, cancel, problem photos, and recent services; Module 6 provider job fulfilment with redacted requests, atomic race-safe accept, overlap detection, OTP completion, scheduled request expiry, job history, and recent customers in `provider-web`; Module 7 immutable invoices with Print / Save as PDF, customer booking reviews, provider reviews view, and atomic provider rating aggregation.
-- Next: Module 8 admin operations and earnings.
-
-## Local Development
-
-### Prerequisites
-
-- JDK 21 (Eclipse Temurin, `JAVA_HOME` configured)
-- Maven 3.10+ (or per-service `./mvnw` / `mvnw.cmd` wrappers)
-- Node.js 24+ and npm
-- Docker with Docker Compose
-
-### Port Allocation
-
-Docker Compose maps the PostgreSQL container to host port `5433` (`POSTGRES_HOST_PORT=5433`) to avoid colliding with a local PostgreSQL installation on `5432`. Services running inside the Docker network connect to `postgres:5432`; tools and services running directly on the host connect to `localhost:5433`.
-
-### Running Locally (Target Workflow)
-
-Once the Phase 0 foundation services and infrastructure files are in place:
-
-1. Copy environment variables:
+1. Create local `.env` from `.env.example` and populate generated dev values (`JWT_SECRET`, `OTP_SECRET`, `INTERNAL_API_KEY`, `POSTGRES_PASSWORD`, `STORAGE_*`, `ADMIN_*`):
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-2. Start the backend infrastructure and services:
+2. Build and start the backend stack (wait until healthy):
 
    ```powershell
-   docker compose -f infrastructure/docker-compose.yml up --build
+   docker compose --env-file .env -f infrastructure/docker-compose.yml up -d --build --wait
    ```
 
-3. Start any frontend application locally:
+3. Seed demo accounts (optional `-WithBookings` creates sample Coimbatore address, completed booking with invoice/review, and open request):
 
    ```powershell
-   cd frontend/customer-web
-   npm install
-   npm run dev
+   powershell -ExecutionPolicy Bypass -File .\scripts\seed-demo-data.ps1 -WithBookings
    ```
 
-4. Verify a backend service build and test suite:
+   Demo credentials (local dev only):
+   - Customers: `customer1@example.com`, `customer2@example.com` (password: `DemoPass123!`)
+   - Providers: `provider1@example.com`, `provider2@example.com` (password: `DemoPass123!`)
+   - Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` from your local `.env`
+
+4. Install and start the three frontend dev servers in separate terminals:
 
    ```powershell
-   cd backend/auth-service
-   .\mvnw.cmd test
+   cd frontend/customer-web; npm install; npm run dev
+   cd frontend/provider-web; npm install; npm run dev
+   cd frontend/admin-web; npm install; npm run dev
    ```
 
-## Author
+5. Stop the Docker Compose stack (keep database and RustFS volumes):
 
-Deenadhayalan M
+   ```powershell
+   docker compose --env-file .env -f infrastructure/docker-compose.yml down
+   ```
+
+## Running Tests and Verification
+
+- Backend unit & Testcontainers integration suites (run in each of `gateway`, `auth-service`, `user-service`, `catalog-service`, `booking-service`):
+
+  ```powershell
+  .\mvnw.cmd test -B
+  ```
+
+- Frontend checks (run in each of `customer-web`, `provider-web`, `admin-web`):
+
+  ```powershell
+  npm run format:check
+  npm run lint
+  npm run build
+  npm test
+  ```
+
+- Fail-fast `prod` configuration check:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\check-prod-config.ps1
+  ```
+
+- Live end-to-end gateway smoke test (stack running):
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
+  ```
+
+- Playwright browser E2E suite (compose stack + demo seed running; starts/reuses the three dev servers):
+
+  ```powershell
+  cd frontend/e2e
+  npm install
+  npx playwright install chromium
+  npm run e2e
+  ```

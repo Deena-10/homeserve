@@ -9,13 +9,14 @@ Authentication and account status service for HomeServe. Owns user login credent
 
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)
-- `POST /api/auth/register` - Register `CUSTOMER` or `PROVIDER` (`ADMIN` forbidden)
-- `POST /api/auth/login` - Authenticate active user and issue access + refresh tokens
-- `POST /api/auth/refresh` - Rotate refresh token (revoked token reuse revokes all active tokens)
+- `POST /api/auth/register` - Register `CUSTOMER` or `PROVIDER` (`ADMIN` forbidden; rate-limited `429`)
+- `POST /api/auth/login` - Authenticate active user and issue access + refresh tokens (rate-limited by IP and email `429`)
+- `POST /api/auth/refresh` - Rotate refresh token (revoked token reuse revokes all active tokens; rate-limited `429`)
 - `POST /api/auth/logout` - Revoke submitted refresh token (authenticated)
 - `POST /api/auth/change-password` - Update BCrypt password and revoke active refresh tokens (authenticated)
-- `GET /api/admin/auth/users` - Paginated user search (`ADMIN` only)
-- `PATCH /api/admin/auth/users/{id}/status` - Block or activate user (`ADMIN` only; blocking revokes refresh tokens)
+- `GET /api/admin/auth/users` - Paginated user search (`ADMIN` only, max size 100)
+- `PATCH /api/admin/auth/users/{id}/status` - Block or activate user with optional reason (`ADMIN` only; cannot block self or another `ADMIN`; blocking revokes refresh tokens)
+- `GET /api/admin/auth/stats` - Account counts by role and status (`ADMIN` only)
 - `GET /internal/users/{id}` - Lookup registered user name/email/phone for `booking-service` (`X-Internal-Api-Key`)
 
 ## Environment Variables
@@ -35,6 +36,10 @@ Authentication and account status service for HomeServe. Owns user login credent
 | `INTERNAL_API_KEY` | dev fake key (no default in `prod`) | Header secret for `/internal/**` |
 | `ADMIN_EMAIL` | `admin@homeserve.local` (no default in `prod`) | Seed admin email |
 | `ADMIN_PASSWORD` | dev fake password (no default in `prod`) | Seed admin password |
+| `AUTH_RATE_LIMIT_ENABLED` | `true` | Enable in-memory sliding-window rate limiter |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate-limit sliding window duration |
+| `AUTH_RATE_LIMIT_IP_MAX` | `60` | Maximum requests per IP within window |
+| `AUTH_RATE_LIMIT_EMAIL_MAX` | `10` | Maximum requests per email within window |
 
 ## How to Run
 

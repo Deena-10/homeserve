@@ -11,7 +11,7 @@ Booking lifecycle, invoice, and review service for HomeServe. Owns bookings, ser
 - `GET /api/bookings/my` - Paginated bookings for caller filtered by optional status list (`CUSTOMER`, `PROVIDER`)
 - `GET /api/bookings/{id}` - Booking detail, status timeline, images, and customer-only completion OTP (`CUSTOMER`, assigned `PROVIDER`, `ADMIN`)
 - `POST /api/bookings/{id}/cancel` - Cancel booking with reason (`CUSTOMER`, assigned `PROVIDER`)
-- `POST /api/bookings/{id}/images`, `GET /api/bookings/{id}/images/{imageId}/file` - Upload (PDF/JPEG/PNG, max 5 MB, max 5 per booking) and stream booking photos
+- `POST /api/bookings/{id}/images`, `GET /api/bookings/{id}/images/{imageId}/file`, `DELETE /api/bookings/{id}/images/{imageId}` - Upload (PDF/JPEG/PNG, max 5 MB, max 5 per booking), stream, and delete (`REQUESTED`/`ACCEPTED` only) booking photos
 - `GET /api/bookings/{id}/invoice` - Immutable participant invoice (`HS-<year>-<6 digits>`, `Pay on service`) (`CUSTOMER` owner, assigned `PROVIDER`)
 - `POST /api/bookings/{id}/review`, `GET /api/bookings/{id}/review` - Submit single rating (1..5) after completion and sync `user-service` rating
 - `GET /api/provider/bookings/requests` - Redacted open requests matching approved/online provider service and city (`PROVIDER`)
@@ -19,6 +19,8 @@ Booking lifecycle, invoice, and review service for HomeServe. Owns bookings, ser
 - `POST /api/provider/bookings/{id}/status` - Transition to `PROVIDER_ON_THE_WAY`, `IN_PROGRESS`, or `COMPLETED` (OTP verified; auto-creates invoice) (`PROVIDER`)
 - `GET /api/provider/bookings/recent-customers` - Distinct customers served on completed jobs (`PROVIDER`)
 - `GET /api/provider/reviews` - Provider's customer reviews (`PROVIDER`)
+- `GET /api/provider/earnings` - Provider billed earnings summary grouped by day, week, or month (`PROVIDER`)
+- `GET /api/admin/bookings`, `GET /api/admin/bookings/{id}`, `PATCH /api/admin/bookings/{id}/assign`, `POST /api/admin/bookings/{id}/cancel`, `GET /api/admin/stats/bookings` - Admin booking search, detail, provider assignment/reassignment, cancellation, and statistics (`ADMIN`)
 - `GET /actuator/health` - Service health status (`UP`)
 - `GET /swagger-ui/index.html` - OpenAPI UI (enabled in `dev` profile only)
 
@@ -34,6 +36,7 @@ Booking lifecycle, invoice, and review service for HomeServe. Owns bookings, ser
 | `POSTGRES_USER` | `homeserve` | PostgreSQL username |
 | `POSTGRES_PASSWORD` | `change_me` (no default in `prod`) | PostgreSQL password |
 | `JWT_SECRET` | dev fake secret (no default in `prod`) | HS256 JWT validation secret |
+| `OTP_SECRET` | dev fake secret (no default in `prod`) | Secret used for completion OTP derivation |
 | `INTERNAL_API_KEY` | dev fake key (no default in `prod`) | Shared key for internal calls |
 | `CATALOG_SERVICE_URL` | `http://localhost:8083` (no default in `prod`) | Base URL for `catalog-service` |
 | `USER_SERVICE_URL` | `http://localhost:8082` (no default in `prod`) | Base URL for `user-service` |

@@ -14,7 +14,8 @@ Provider-facing React web application for HomeServe (authentication, onboarding,
 - `/history` - Completed and cancelled jobs list with status filter (`PROVIDER` role required)
 - `/customers` - Distinct recent customers served on completed jobs with city and last service date (`PROVIDER` role required)
 - `/reviews` - My Reviews page displaying customer ratings and average rating (`PROVIDER` role required)
-- `/profile` - Provider My Profile view (account details from `/api/users/me`, provider summary, service names, ratings, verification/online status, and links to edit onboarding) (`PROVIDER` role required)
+- `/earnings` - Provider Earnings page with date range filter, day/week/month grouping chart, billed total, and completed job invoice links (`PROVIDER` role required)
+- `/profile` - Provider My Profile view (account details from `/api/users/me`, provider summary, service names, ratings, verification/online status, change password form, and links to edit onboarding) (`PROVIDER` role required)
 - `/onboarding` - Provider onboarding workflow: live approval checklist, rejection remarks with resubmit action, profile details, offered catalog services with custom pricing, PDF/JPEG/PNG document uploads, downloads, and delete (`PENDING`/`REJECTED` only), weekly availability slots, and online availability toggle (`PROVIDER` role required)
 
 ## Environment Variables

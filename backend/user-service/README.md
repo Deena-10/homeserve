@@ -19,7 +19,7 @@ User and provider profile service for HomeServe. Owns customer profiles, address
 - `PUT /api/provider/availability` - Replace weekly availability slots (`PROVIDER`)
 - `POST /api/provider/verification/resubmit` - Resubmit rejected profile for review after meeting checklist requirements (`PROVIDER`)
 - `PATCH /api/provider/online` - Toggle online flag once `APPROVED` (`PROVIDER`)
-- `GET /api/admin/providers`, `GET /api/admin/providers/{id}`, `GET /api/admin/providers/{id}/documents/{docId}/file`, `PATCH /api/admin/providers/{id}/verification` - Admin provider review (with resolved service names, `resubmitted` flag, and verification history timeline), document streaming, and verification decision (returns all `unmetRequirements` in `422`) (`ADMIN`)
+- `GET /api/admin/providers`, `GET /api/admin/providers/stats`, `GET /api/admin/providers/{id}`, `GET /api/admin/providers/{id}/documents/{docId}/file`, `PATCH /api/admin/providers/{id}/verification` - Admin provider review (with filters, status counts, resolved service names, `resubmitted` flag, and verification history timeline), document streaming, and verification decision (returns all `unmetRequirements` in `422`) (`ADMIN`)
 - `GET /api/providers`, `GET /api/providers/{id}` - Public search and detail for `APPROVED` providers only (with resolved service names)
 - `GET /internal/addresses/{id}?userId=<uuid>` - Internal address lookup for `booking-service` (`X-Internal-Api-Key`)
 - `GET /internal/users/{id}` - Internal user profile lookup for `booking-service` (`X-Internal-Api-Key`)

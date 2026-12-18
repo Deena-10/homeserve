@@ -48,6 +48,9 @@ public class AuthUser {
     @Column(nullable = false, length = 20)
     private AccountStatus status = AccountStatus.ACTIVE;
 
+    @Column(name = "status_reason", length = 500)
+    private String statusReason;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 

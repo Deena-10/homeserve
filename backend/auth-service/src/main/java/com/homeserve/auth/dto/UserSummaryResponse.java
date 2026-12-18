@@ -13,6 +13,7 @@ public record UserSummaryResponse(
         String phone,
         Role role,
         AccountStatus status,
+        String statusReason,
         boolean emailVerified,
         Instant createdAt
 ) {

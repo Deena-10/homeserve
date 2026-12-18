@@ -12,6 +12,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,8 +43,10 @@ public class AdminAuthController {
 
     @PatchMapping("/{id}/status")
     public ResponseEntity<UserSummaryResponse> updateUserStatus(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
             @Valid @RequestBody UpdateUserStatusRequest request) {
-        return ResponseEntity.ok(adminAuthService.updateUserStatus(id, request));
+        UUID actorId = UUID.fromString(jwt.getSubject());
+        return ResponseEntity.ok(adminAuthService.updateUserStatus(id, actorId, request));
     }
 }

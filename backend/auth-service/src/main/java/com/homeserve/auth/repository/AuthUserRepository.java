@@ -31,4 +31,8 @@ public interface AuthUserRepository extends JpaRepository<AuthUser, UUID> {
             @Param("status") AccountStatus status,
             @Param("query") String query,
             Pageable pageable);
+
+    long countByRole(Role role);
+
+    long countByStatus(AccountStatus status);
 }

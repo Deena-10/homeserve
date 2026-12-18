@@ -167,6 +167,7 @@ public class AuthService {
                 user.getPhone(),
                 user.getRole(),
                 user.getStatus(),
+                user.getStatusReason(),
                 user.isEmailVerified(),
                 user.getCreatedAt());
     }

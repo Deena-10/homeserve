@@ -144,6 +144,29 @@ class AuthIntegrationTests {
                 .andReturn();
         String adminAccess = objectMapper.readTree(adminLogin.getResponse().getContentAsString())
                 .get("accessToken").asText();
+        String adminId = objectMapper.readTree(adminLogin.getResponse().getContentAsString())
+                .get("user").get("id").asText();
+
+        // Admin cannot block themselves
+        mockMvc.perform(patch("/api/admin/auth/users/" + adminId + "/status")
+                        .header("Authorization", "Bearer " + adminAccess)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateUserStatusRequest(AccountStatus.BLOCKED, "self"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("CANNOT_BLOCK_SELF"));
+
+        // Admin stats check and role protection
+        mockMvc.perform(get("/api/admin/auth/stats"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/auth/stats")
+                        .header("Authorization", "Bearer " + customerAccess))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/auth/stats")
+                        .header("Authorization", "Bearer " + adminAccess))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalUsers").isNumber())
+                .andExpect(jsonPath("$.byRole.CUSTOMER").isNumber())
+                .andExpect(jsonPath("$.byStatus.ACTIVE").isNumber());
 
         // Admin can list users and block the customer
         mockMvc.perform(get("/api/admin/auth/users")
@@ -163,9 +186,10 @@ class AuthIntegrationTests {
         mockMvc.perform(patch("/api/admin/auth/users/" + userId + "/status")
                         .header("Authorization", "Bearer " + adminAccess)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateUserStatusRequest(AccountStatus.BLOCKED))))
+                        .content(objectMapper.writeValueAsString(new UpdateUserStatusRequest(AccountStatus.BLOCKED, "Fraud report"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("BLOCKED"));
+                .andExpect(jsonPath("$.status").value("BLOCKED"))
+                .andExpect(jsonPath("$.statusReason").value("Fraud report"));
 
         // Blocked user cannot log in or refresh
         mockMvc.perform(post("/api/auth/login")

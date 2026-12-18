@@ -171,4 +171,4 @@ Standard JSON error body (returned for `400`, `401`, `403`, `404`, `409`, etc.):
 | `GET` | `/v3/api-docs` | `dev` profile only | OpenAPI JSON | Denied in `prod` (`403`) |
 | `GET` | `/swagger-ui/index.html` | `dev` profile only | Swagger UI | Denied in `prod` (`403`) |
 | Any `/internal/**` | `/internal/**` | `INTERNAL_API_KEY` header only | Service-specific | Rejects JWT-only calls with `401` |
-| Any unimplemented route | `/**` | denied / `403` | `401` or `403` JSON error | `booking-service` and Module 4+ routes deny until implemented |
+| Any unimplemented route | `/**` | denied / `403` | `401` or `403` JSON error | Routes outside implemented controller paths are denied |

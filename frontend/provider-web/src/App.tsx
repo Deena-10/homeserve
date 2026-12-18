@@ -13,6 +13,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RecentCustomersPage } from './pages/RecentCustomersPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ReviewsPage } from './pages/ReviewsPage';
+import { EarningsPage } from './pages/EarningsPage';
 
 const queryClient = new QueryClient();
 
@@ -101,6 +102,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRole="PROVIDER">
                 <ReviewsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/earnings"
+            element={
+              <ProtectedRoute allowedRole="PROVIDER">
+                <EarningsPage />
               </ProtectedRoute>
             }
           />

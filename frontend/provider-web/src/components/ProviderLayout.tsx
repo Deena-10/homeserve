@@ -69,6 +69,9 @@ export function ProviderLayout({ children }: ProviderLayoutProps) {
               <Link to="/reviews" className={navLinkClass('/reviews')}>
                 My Reviews
               </Link>
+              <Link to="/earnings" className={navLinkClass('/earnings')}>
+                Earnings
+              </Link>
               <Link to="/profile" className={navLinkClass('/profile')}>
                 My Profile
               </Link>

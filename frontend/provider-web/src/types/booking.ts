@@ -134,3 +134,34 @@ export interface ReviewDto {
   comment: string | null;
   createdAt: string;
 }
+
+export type EarningsGroupBy = 'day' | 'week' | 'month';
+
+export interface EarningsPeriodPoint {
+  period: string;
+  billedAmount: number;
+  jobCount: number;
+}
+
+export interface CompletedJobEarningItem {
+  bookingId: string;
+  serviceName: string;
+  customerName: string;
+  scheduledStart: string;
+  completedAt: string;
+  billedAmount: number;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+}
+
+export interface ProviderEarningsResponse {
+  from: string;
+  to: string;
+  groupBy: EarningsGroupBy;
+  billingLabel: string;
+  totalBilledAmount: number;
+  completedJobCount: number;
+  averagePerJob: number;
+  series: EarningsPeriodPoint[];
+  jobs: CompletedJobEarningItem[];
+}

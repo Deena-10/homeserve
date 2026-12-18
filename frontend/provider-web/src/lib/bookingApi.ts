@@ -3,9 +3,11 @@ import type {
   BookingDetail,
   BookingStatus,
   BookingSummary,
+  EarningsGroupBy,
   InvoiceDto,
   PageResponse,
   ProviderBookingRequest,
+  ProviderEarningsResponse,
   RecentCustomer,
   ReviewDto,
 } from '../types/booking';
@@ -124,6 +126,25 @@ export async function fetchMyReviews(
 ): Promise<PageResponse<ReviewDto>> {
   const response = await apiClient.get<PageResponse<ReviewDto>>(
     `/api/provider/reviews?page=${page}&size=${size}`,
+  );
+  return response.data;
+}
+
+export async function fetchProviderEarnings(params: {
+  from?: string;
+  to?: string;
+  groupBy?: EarningsGroupBy;
+}): Promise<ProviderEarningsResponse> {
+  const query = new URLSearchParams();
+  if (params.from) {
+    query.set('from', params.from);
+  }
+  if (params.to) {
+    query.set('to', params.to);
+  }
+  query.set('groupBy', params.groupBy ?? 'day');
+  const response = await apiClient.get<ProviderEarningsResponse>(
+    `/api/provider/earnings?${query.toString()}`,
   );
   return response.data;
 }

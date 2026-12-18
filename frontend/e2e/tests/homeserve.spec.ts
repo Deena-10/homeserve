@@ -37,11 +37,15 @@ function readDotEnvValue(key: string): string {
   throw new Error(`Missing required variable ${key} in .env or environment`);
 }
 
-function formatDateTimeLocal(daysAhead: number, hour: number): string {
+function formatUniqueFutureDateTimeLocal(): string {
+  const epochSeconds = Math.floor(Date.now() / 1000);
+  const daysAhead = 15 + (epochSeconds % 40);
+  const hour = 9 + (Math.floor(epochSeconds / 7) % 9);
+  const minute = (epochSeconds % 4) * 15;
   const dt = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000);
-  dt.setHours(hour, 0, 0, 0);
+  dt.setHours(hour, minute, 0, 0);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:00`;
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
 test.describe.serial('HomeServe MVP end-to-end flows', () => {
@@ -89,7 +93,7 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
 
       await customerPage
         .getByLabel('Preferred date and time')
-        .fill(formatDateTimeLocal(12, 11));
+        .fill(formatUniqueFutureDateTimeLocal());
       await customerPage.getByLabel('Problem description').fill(uniqueNote);
       await customerPage
         .getByRole('button', { name: 'Request booking' })
@@ -116,11 +120,7 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       });
       await expect(requestCard).toBeVisible();
       await requestCard.getByRole('button', { name: 'Accept' }).click();
-      await expect(
-        providerPage.getByRole('link', { name: 'Open job details' }).first(),
-      ).toBeVisible();
-
-      await providerPage.goto(`${PROVIDER_URL}/jobs/${bookingId}`);
+      await expect(providerPage).toHaveURL(new RegExp(`/jobs/${bookingId}$`));
       await providerPage
         .getByRole('button', { name: 'Mark on the way' })
         .click();
@@ -180,9 +180,9 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       await providerPage.getByRole('button', { name: 'Register' }).click();
 
       await expect(
-        providerPage.getByRole('heading', { name: 'New Requests' }),
+        providerPage.getByRole('heading', { name: 'Provider Portal' }),
       ).toBeVisible({ timeout: 20_000 });
-      await providerPage.goto(`${PROVIDER_URL}/onboarding`);
+      await providerPage.getByRole('link', { name: 'Start onboarding' }).click();
       await expect(
         providerPage.getByRole('heading', { name: 'Provider Onboarding' }),
       ).toBeVisible({ timeout: 20_000 });
@@ -221,7 +221,12 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       await adminPage.getByLabel('Password').fill(adminPassword);
       await adminPage.getByRole('button', { name: 'Sign in' }).click();
 
-      await adminPage.goto(`${ADMIN_URL}/providers`);
+      const providersNav = adminPage.getByRole('link', {
+        name: 'Providers',
+        exact: true,
+      });
+      await expect(providersNav).toBeVisible();
+      await providersNav.click();
       const row = adminPage.locator('tr', { hasText: displayName });
       await expect(row).toBeVisible();
       await row.getByRole('button', { name: 'Review' }).click();
@@ -229,7 +234,9 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       const approveBtn = adminPage.getByRole('button', { name: 'Approve' });
       await expect(approveBtn).toBeEnabled();
       await approveBtn.click();
-      await expect(adminPage.getByText(/APPROVED/i).first()).toBeVisible();
+      await expect(adminPage.getByRole('status')).toContainText(
+        'updated to APPROVED',
+      );
     } finally {
       await providerContext.close();
       await adminContext.close();

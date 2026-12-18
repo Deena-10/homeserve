@@ -62,6 +62,8 @@ dump.rdb
 # Testing
 /test-output/
 /reports/
+playwright-report/
+test-results/
 
 # Misc
 *.swp

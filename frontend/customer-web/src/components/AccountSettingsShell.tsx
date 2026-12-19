@@ -54,8 +54,8 @@ export function AccountSettingsShell({
 
       <PageHeader title={title} description={description} actions={actions} />
 
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside aria-label="Account settings menu">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside aria-label="Account settings menu" className="min-w-0">
           <nav
             aria-label="Account settings"
             className="flex flex-row gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1.5 shadow-xs lg:flex-col"

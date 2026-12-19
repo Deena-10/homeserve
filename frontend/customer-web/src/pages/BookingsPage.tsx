@@ -1,8 +1,36 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import {
+  ArrowRight,
+  Calendar,
+  FileText,
+  MapPin,
+  Plus,
+  UserCheck,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CustomerLayout } from '../components/CustomerLayout';
+import { Badge } from '../components/ui/badge';
+import { Breadcrumb } from '../components/ui/breadcrumb';
+import { Button } from '../components/ui/button';
+import { Card, CardContent } from '../components/ui/card';
+import { EmptyState } from '../components/ui/empty-state';
+import { ErrorState } from '../components/ui/error-state';
+import { PageHeader } from '../components/ui/page-header';
+import { Pagination } from '../components/ui/pagination';
+import { Skeleton } from '../components/ui/skeleton';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs';
 import { fetchMyBookings } from '../lib/bookingApi';
+import {
+  formatDateTimeIst,
+  formatInr,
+  getBookingStatusMeta,
+} from '../lib/format';
 import type { BookingStatus } from '../types/booking';
 
 type TabKey = 'upcoming' | 'in_progress' | 'completed' | 'cancelled';
@@ -30,173 +58,228 @@ export function BookingsPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('upcoming');
   const [page, setPage] = useState(0);
 
-  const currentTab = TABS.find((t) => t.key === activeTab) ?? TABS[0];
+  const activeIndex = Math.max(
+    0,
+    TABS.findIndex((t) => t.key === activeTab),
+  );
+  const currentTab = TABS[activeIndex] ?? TABS[0];
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const tabQueries = useQueries({
+    queries: TABS.map((tab) => ({
+      queryKey: ['my-bookings', tab.key, 0] as const,
+      queryFn: () =>
+        fetchMyBookings({ statuses: tab.statuses, page: 0, size: 10 }),
+    })),
+  });
+
+  const pagedQuery = useQuery({
     queryKey: ['my-bookings', activeTab, page],
     queryFn: () =>
       fetchMyBookings({ statuses: currentTab.statuses, page, size: 10 }),
+    enabled: page > 0,
   });
 
-  const handleTabChange = (next: TabKey) => {
-    setActiveTab(next);
+  const firstPageQuery = tabQueries[activeIndex];
+  const activeQuery = page === 0 ? firstPageQuery : pagedQuery;
+  const { data, isLoading, isError, refetch } = activeQuery;
+
+  const handleTabChange = (next: string) => {
+    setActiveTab(next as TabKey);
     setPage(0);
   };
 
   return (
     <CustomerLayout>
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">My Bookings</h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Track your service requests, view completion codes, and review
-              past jobs.
-            </p>
-          </div>
-          <Link
-            to="/services"
-            className="rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-700"
+      <div className="mx-auto max-w-4xl space-y-6">
+        <Breadcrumb
+          items={[{ label: 'Home', to: '/' }, { label: 'My Bookings' }]}
+        />
+
+        <PageHeader
+          title="My Bookings"
+          description="Track active service requests, copy completion OTP codes, and download invoices."
+          actions={
+            <Button asChild size="sm">
+              <Link to="/services">
+                <Plus aria-hidden="true" className="h-4 w-4" />
+                Book a service
+              </Link>
+            </Button>
+          }
+        />
+
+        <Tabs value={activeTab} onValueChange={handleTabChange}>
+          <TabsList
+            aria-label="Booking status"
+            className="w-full justify-start overflow-x-auto"
           >
-            Book a service
-          </Link>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Booking status"
-          className="flex flex-wrap gap-2 border-b border-slate-200 pb-3"
-        >
-          {TABS.map((tab) => {
-            const active = tab.key === activeTab;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleTabChange(tab.key)}
-                className={
-                  active
-                    ? 'rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white'
-                    : 'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
-                }
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {isLoading && (
-          <p className="text-sm text-slate-600">Loading bookings...</p>
-        )}
-
-        {isError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <p>Unable to load bookings right now.</p>
-            <button
-              type="button"
-              onClick={() => {
-                void refetch();
-              }}
-              className="mt-2 rounded-md border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {data && data.content.length === 0 && (
-          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <p className="text-sm text-slate-600">
-              No bookings in {currentTab.label.toLowerCase()}.
-            </p>
-          </div>
-        )}
-
-        {data && data.content.length > 0 && (
-          <div className="space-y-3">
-            {data.content.map((booking) => (
-              <article
-                key={booking.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                      {booking.categoryName}
-                    </p>
-                    <h2 className="mt-0.5 text-base font-semibold text-slate-900">
-                      {booking.serviceName}
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Scheduled:{' '}
-                      {new Date(booking.scheduledStart).toLocaleString()} -{' '}
-                      {booking.city}
-                    </p>
-                    {booking.providerName && (
-                      <p className="mt-0.5 text-xs text-slate-600">
-                        Provider: {booking.providerName}
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
-                      {booking.status}
+            {TABS.map((tab, idx) => {
+              const count = tabQueries[idx]?.data?.totalElements;
+              return (
+                <TabsTrigger key={tab.key} value={tab.key}>
+                  <span>{tab.label}</span>
+                  {typeof count === 'number' && (
+                    <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-background px-1.5 text-[11px] font-semibold text-foreground">
+                      {count}
                     </span>
-                    <p className="mt-1 text-sm font-semibold text-slate-900">
-                      INR{' '}
-                      {Number(
-                        booking.finalPrice ?? booking.estimatedPrice,
-                      ).toFixed(2)}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-3 border-t border-slate-100 pt-2 text-xs">
-                  <Link
-                    to={`/bookings/${booking.id}`}
-                    className="font-medium text-slate-900 underline hover:text-slate-700"
-                  >
-                    View details
-                  </Link>
-                  {booking.status === 'COMPLETED' && (
-                    <Link
-                      to={`/bookings/${booking.id}/invoice`}
-                      className="font-medium text-slate-700 underline hover:text-slate-900"
-                    >
-                      View invoice
-                    </Link>
                   )}
-                </div>
-              </article>
-            ))}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
 
-            {data.totalPages > 1 && (
-              <div className="flex items-center justify-between pt-2 text-xs text-slate-700">
-                <button
-                  type="button"
-                  disabled={page <= 0}
-                  onClick={() => setPage((p) => Math.max(p - 1, 0))}
-                  className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-100 disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <span>
-                  Page {data.page + 1} of {data.totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={page + 1 >= data.totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-100 disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+          {TABS.map((tab) => (
+            <TabsContent key={tab.key} value={tab.key}>
+              {tab.key === activeTab && (
+                <div className="space-y-4">
+                  {isLoading && (
+                    <div className="space-y-3" aria-label="Loading bookings">
+                      <Skeleton className="h-32 w-full rounded-xl" />
+                      <Skeleton className="h-32 w-full rounded-xl" />
+                      <Skeleton className="h-32 w-full rounded-xl" />
+                    </div>
+                  )}
+
+                  {isError && (
+                    <ErrorState
+                      title="Unable to load bookings right now"
+                      message="Check your connection and try loading your bookings again."
+                      onRetry={() => {
+                        void refetch();
+                      }}
+                    />
+                  )}
+
+                  {!isLoading &&
+                    !isError &&
+                    data &&
+                    data.content.length === 0 && (
+                      <EmptyState
+                        icon={
+                          <Calendar aria-hidden="true" className="h-6 w-6" />
+                        }
+                        title={`No bookings in ${tab.label.toLowerCase()}`}
+                        description="Browse HomeServe categories to schedule an electrician, plumber, AC specialist, or cleaner."
+                        action={
+                          <Button asChild size="sm">
+                            <Link to="/services">Browse services</Link>
+                          </Button>
+                        }
+                      />
+                    )}
+
+                  {!isLoading &&
+                    !isError &&
+                    data &&
+                    data.content.length > 0 && (
+                      <div className="space-y-3">
+                        {data.content.map((booking) => {
+                          const statusMeta = getBookingStatusMeta(
+                            booking.status,
+                          );
+                          return (
+                            <Card
+                              key={booking.id}
+                              className="transition-shadow duration-200 hover:shadow-md"
+                            >
+                              <CardContent className="p-5">
+                                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                                  <div className="space-y-1.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Badge variant="outline">
+                                        {booking.categoryName}
+                                      </Badge>
+                                      <Badge variant={statusMeta.variant}>
+                                        {statusMeta.label}
+                                      </Badge>
+                                    </div>
+                                    <h2 className="text-base font-semibold text-foreground">
+                                      {booking.serviceName}
+                                    </h2>
+                                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                      <span className="inline-flex items-center gap-1">
+                                        <Calendar
+                                          aria-hidden="true"
+                                          className="h-3.5 w-3.5 text-primary"
+                                        />
+                                        {formatDateTimeIst(
+                                          booking.scheduledStart,
+                                        )}
+                                      </span>
+                                      <span className="inline-flex items-center gap-1">
+                                        <MapPin
+                                          aria-hidden="true"
+                                          className="h-3.5 w-3.5 text-primary"
+                                        />
+                                        {booking.city}
+                                      </span>
+                                      {booking.providerName && (
+                                        <span className="inline-flex items-center gap-1">
+                                          <UserCheck
+                                            aria-hidden="true"
+                                            className="h-3.5 w-3.5 text-success"
+                                          />
+                                          {booking.providerName}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">
+                                    <p className="text-base font-bold text-foreground">
+                                      {formatInr(
+                                        booking.finalPrice ??
+                                          booking.estimatedPrice,
+                                      )}
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      {booking.status === 'COMPLETED' && (
+                                        <Button
+                                          asChild
+                                          size="sm"
+                                          variant="outline"
+                                        >
+                                          <Link
+                                            to={`/bookings/${booking.id}/invoice`}
+                                          >
+                                            <FileText
+                                              aria-hidden="true"
+                                              className="h-3.5 w-3.5"
+                                            />
+                                            View invoice
+                                          </Link>
+                                        </Button>
+                                      )}
+                                      <Button asChild size="sm">
+                                        <Link to={`/bookings/${booking.id}`}>
+                                          View details
+                                          <ArrowRight
+                                            aria-hidden="true"
+                                            className="h-3.5 w-3.5"
+                                          />
+                                        </Link>
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+
+                        <Pagination
+                          page={data.page}
+                          totalPages={data.totalPages}
+                          totalItems={data.totalElements}
+                          onPageChange={setPage}
+                        />
+                      </div>
+                    )}
+                </div>
+              )}
+            </TabsContent>
+          ))}
+        </Tabs>
       </div>
     </CustomerLayout>
   );

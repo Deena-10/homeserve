@@ -157,10 +157,14 @@ describe('BookingDetailPage', () => {
       target: { value: 'Travel plans changed' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm cancellation' }),
+    );
 
     await waitFor(() => {
       expect(cancelSpy).toHaveBeenCalledWith('bk-1', 'Travel plans changed');
     });
+    expect(screen.queryByText(/bk-1/)).not.toBeInTheDocument();
     expect(await screen.findByText('Booking cancelled.')).toBeInTheDocument();
   });
 
@@ -318,6 +322,9 @@ describe('BookingDetailPage', () => {
 
     expect(await screen.findByText(/fan\.png/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm delete' }),
+    );
 
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith('bk-photo', 'img-1');

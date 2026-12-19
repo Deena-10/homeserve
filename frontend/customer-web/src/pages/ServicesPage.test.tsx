@@ -64,7 +64,7 @@ describe('ServicesPage', () => {
     expect(
       await screen.findByText('[Sample] Ceiling Fan Repair'),
     ).toBeInTheDocument();
-    expect(screen.getByText('INR 349.00 / per fan')).toBeInTheDocument();
+    expect(screen.getByText(/349\s*\/\s*per fan/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Search services'), {
       target: { value: 'Fan' },

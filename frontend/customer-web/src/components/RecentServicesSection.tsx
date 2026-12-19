@@ -1,6 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
+import { Calendar, Receipt } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from './ui/card';
+import { EmptyState } from './ui/empty-state';
+import { ErrorState } from './ui/error-state';
+import { Skeleton } from './ui/skeleton';
 import { fetchMyBookings } from '../lib/bookingApi';
+import { formatDateIst, formatInr } from '../lib/format';
 import { useAuthStore } from '../store/authStore';
 
 export function RecentServicesSection() {
@@ -11,7 +25,7 @@ export function RecentServicesSection() {
     accessToken && refreshToken && user?.role === 'CUSTOMER',
   );
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['recent-completed-bookings'],
     queryFn: () =>
       fetchMyBookings({ statuses: ['COMPLETED'], page: 0, size: 3 }),
@@ -24,73 +38,83 @@ export function RecentServicesSection() {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Recent Services
-          </h2>
-          <p className="text-xs text-slate-600">
-            Your last 3 completed bookings.
-          </p>
+          <CardTitle>Recent Services</CardTitle>
+          <CardDescription>Your last 3 completed visits.</CardDescription>
         </div>
-        <Link
-          to="/bookings"
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-        >
-          View all bookings
-        </Link>
-      </div>
-
-      {isLoading && (
-        <p className="mt-3 text-sm text-slate-600">
-          Loading recent services...
-        </p>
-      )}
-      {isError && (
-        <p className="mt-3 text-sm text-red-700">
-          Could not load recent completed services.
-        </p>
-      )}
-      {data && data.content.length === 0 && (
-        <p className="mt-3 text-sm text-slate-600">
-          No completed services yet.
-        </p>
-      )}
-      {data && data.content.length > 0 && (
-        <ul className="mt-3 space-y-2">
-          {data.content.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-xs"
-            >
-              <div>
-                <p className="font-semibold text-slate-900">
-                  {item.serviceName}
-                </p>
-                <p className="text-slate-600">
-                  {item.categoryName} -{' '}
-                  {new Date(item.scheduledStart).toLocaleString()}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <Link
-                  to={`/bookings/${item.id}/invoice`}
-                  className="font-medium text-slate-700 underline hover:text-slate-900"
-                >
-                  Invoice
-                </Link>
-                <Link
-                  to={`/bookings/${item.id}`}
-                  className="font-medium text-slate-900 underline hover:text-slate-700"
-                >
-                  Details
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/bookings">View all bookings</Link>
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {isLoading && (
+          <div className="space-y-3">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        )}
+        {isError && (
+          <ErrorState
+            title="Unable to load recent services"
+            message="Please retry to fetch your completed bookings."
+            onRetry={() => {
+              void refetch();
+            }}
+          />
+        )}
+        {data && data.content.length === 0 && (
+          <EmptyState
+            title="No completed services yet"
+            description="Once a booking is completed, your visit summary and invoice appear here."
+            action={
+              <Button variant="secondary" size="sm" asChild>
+                <Link to="/services">Explore services</Link>
+              </Button>
+            }
+          />
+        )}
+        {data && data.content.length > 0 && (
+          <ul className="space-y-3">
+            {data.content.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-foreground">
+                      {item.serviceName}
+                    </p>
+                    <Badge variant="success">Completed</Badge>
+                  </div>
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Calendar aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>
+                      {item.categoryName} - {formatDateIst(item.scheduledStart)}
+                    </span>
+                    <span>
+                      ({formatInr(item.finalPrice ?? item.estimatedPrice)})
+                    </span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={`/bookings/${item.id}/invoice`}>
+                      <Receipt aria-hidden="true" className="h-3.5 w-3.5" />
+                      Invoice
+                    </Link>
+                  </Button>
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link to={`/bookings/${item.id}`}>Details</Link>
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -1,19 +1,45 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Clock, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { CustomerLayout } from '../components/CustomerLayout';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
 import {
-  fetchPublicCategories,
-  fetchPublicServices,
-  formatServicePrice,
-} from '../lib/catalogApi';
+  Card,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '../components/ui/card';
+import { EmptyState } from '../components/ui/empty-state';
+import { ErrorState } from '../components/ui/error-state';
+import { Input } from '../components/ui/input';
+import { PageHeader } from '../components/ui/page-header';
+import { Pagination } from '../components/ui/pagination';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import { Skeleton } from '../components/ui/skeleton';
+import { fetchPublicCategories, fetchPublicServices } from '../lib/catalogApi';
+import { formatPricingTypeLabel, formatServicePriceLabel } from '../lib/format';
+import { cn } from '../components/ui/cn';
+
+type SortOption = 'recommended' | 'price-asc' | 'price-desc' | 'name';
 
 export function ServicesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const categoryId = searchParams.get('categoryId') ?? '';
-  const queryText = searchParams.get('q') ?? '';
-  const page = Number(searchParams.get('page') ?? '0') || 0;
-  const [searchInput, setSearchInput] = useState(queryText);
+  const activeCategoryId = searchParams.get('categoryId') ?? '';
+  const activeQuery = searchParams.get('q') ?? '';
+  const page = Math.max(0, Number(searchParams.get('page') ?? '0') || 0);
+
+  const [queryInput, setQueryInput] = useState(activeQuery);
+  const [sortBy, setSortBy] = useState<SortOption>('recommended');
 
   const { data: categories } = useQuery({
     queryKey: ['public-categories'],
@@ -26,172 +52,259 @@ export function ServicesPage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ['public-services', categoryId, queryText, page],
+    queryKey: ['public-services', activeCategoryId, activeQuery, page],
     queryFn: () =>
       fetchPublicServices({
-        categoryId: categoryId || undefined,
-        q: queryText || undefined,
+        categoryId: activeCategoryId || undefined,
+        q: activeQuery || undefined,
         page,
         size: 12,
       }),
   });
 
-  const updateFilters = (
-    nextCategoryId: string,
-    nextQ: string,
-    nextPage: number,
-  ) => {
-    const nextParams = new URLSearchParams();
-    if (nextCategoryId) {
-      nextParams.set('categoryId', nextCategoryId);
+  const sortedServices = useMemo(() => {
+    const items = [...(servicesPage?.content ?? [])];
+    if (sortBy === 'price-asc') {
+      return items.sort((a, b) => Number(a.basePrice) - Number(b.basePrice));
     }
-    if (nextQ.trim()) {
-      nextParams.set('q', nextQ.trim());
+    if (sortBy === 'price-desc') {
+      return items.sort((a, b) => Number(b.basePrice) - Number(a.basePrice));
     }
-    if (nextPage > 0) {
-      nextParams.set('page', String(nextPage));
+    if (sortBy === 'name') {
+      return items.sort((a, b) => a.name.localeCompare(b.name));
     }
-    setSearchParams(nextParams);
+    return items;
+  }, [servicesPage?.content, sortBy]);
+
+  const updateParams = (next: {
+    categoryId?: string;
+    q?: string;
+    page?: number;
+  }) => {
+    const params = new URLSearchParams();
+    if (next.categoryId) {
+      params.set('categoryId', next.categoryId);
+    }
+    if (next.q) {
+      params.set('q', next.q);
+    }
+    if (next.page && next.page > 0) {
+      params.set('page', String(next.page));
+    }
+    setSearchParams(params);
   };
 
-  const handleSearch = (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    updateFilters(categoryId, searchInput, 0);
+    updateParams({
+      categoryId: activeCategoryId || undefined,
+      q: queryInput.trim() || undefined,
+      page: 0,
+    });
+  };
+
+  const clearFilters = () => {
+    setQueryInput('');
+    setSortBy('recommended');
+    updateParams({});
   };
 
   return (
     <CustomerLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Services</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Filter by category or search for the home service you need.
-          </p>
-        </div>
+        <PageHeader
+          title="Home Services"
+          description="Compare upfront INR rates, estimated durations, and verified local specialists."
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Services' }]}
+        />
 
-        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section
+          aria-label="Filter services"
+          className="space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xs"
+        >
           <form
-            onSubmit={handleSearch}
+            onSubmit={handleSubmit}
             className="flex flex-col gap-3 sm:flex-row sm:items-center"
           >
-            <select
-              aria-label="Filter by category"
-              value={categoryId}
-              onChange={(e) => updateFilters(e.target.value, queryText, 0)}
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-            >
-              <option value="">All categories</option>
-              {categories?.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative flex-1">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                aria-label="Search services"
+                value={queryInput}
+                onChange={(e) => setQueryInput(e.target.value)}
+                placeholder="Search by service name or task..."
+                className="pl-9"
+              />
+            </div>
 
-            <input
-              type="search"
-              aria-label="Search services"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search services..."
-              className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-            />
+            <div className="w-full sm:w-52">
+              <Select
+                value={sortBy}
+                onValueChange={(value) => setSortBy(value as SortOption)}
+              >
+                <SelectTrigger aria-label="Sort services">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recommended">Recommended</SelectItem>
+                  <SelectItem value="price-asc">Price: Low to High</SelectItem>
+                  <SelectItem value="price-desc">Price: High to Low</SelectItem>
+                  <SelectItem value="name">Name: A to Z</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            <button
-              type="submit"
-              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-            >
-              Search
-            </button>
+            <Button type="submit">Search</Button>
           </form>
+
+          {categories && categories.length > 0 && (
+            <div
+              role="group"
+              aria-label="Filter by category"
+              className="flex flex-wrap items-center gap-2"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  updateParams({
+                    q: activeQuery || undefined,
+                    page: 0,
+                  })
+                }
+                aria-pressed={activeCategoryId === ''}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200',
+                  activeCategoryId === ''
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                All categories
+              </button>
+              {categories.map((cat) => {
+                const selected = activeCategoryId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      updateParams({
+                        categoryId: selected ? undefined : cat.id,
+                        q: activeQuery || undefined,
+                        page: 0,
+                      })
+                    }
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200',
+                      selected
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    <CategoryIcon
+                      slug={cat.slug}
+                      name={cat.name}
+                      className="h-3.5 w-3.5"
+                    />
+                    <span>{cat.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {isLoading && (
-          <p className="text-sm text-slate-600">Loading services...</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-48 w-full rounded-xl" />
+            ))}
+          </div>
         )}
 
         {isError && (
-          <div className="rounded-md border border-red-200 bg-red-50 p-4">
-            <p className="text-sm text-red-700">Unable to load services.</p>
-            <button
-              type="button"
-              onClick={() => {
-                void refetch();
-              }}
-              className="mt-2 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
-            >
-              Retry
-            </button>
-          </div>
+          <ErrorState
+            title="Unable to load services"
+            message="We could not reach the service catalog right now."
+            onRetry={() => {
+              void refetch();
+            }}
+          />
         )}
 
-        {servicesPage && servicesPage.content.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <p className="text-sm text-slate-600">
-              No matching services found.
-            </p>
-          </div>
+        {servicesPage && sortedServices.length === 0 && (
+          <EmptyState
+            title="No matching services found"
+            description="Try a different keyword or clear the selected category filter."
+            action={
+              (activeCategoryId || activeQuery) && (
+                <Button variant="outline" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )
+            }
+          />
         )}
 
-        {servicesPage && servicesPage.content.length > 0 && (
+        {servicesPage && sortedServices.length > 0 && (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {servicesPage.content.map((service) => (
-                <article
+              {sortedServices.map((service) => (
+                <Card
                   key={service.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
                 >
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                      {service.categoryName}
-                    </p>
-                    <h2 className="mt-1 text-base font-semibold text-slate-900">
-                      {service.name}
-                    </h2>
+                  <CardHeader className="space-y-2 pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="secondary">{service.categoryName}</Badge>
+                      <Badge variant="outline">
+                        {formatPricingTypeLabel(service.pricingType)}
+                      </Badge>
+                    </div>
+                    <CardTitle className="text-base">{service.name}</CardTitle>
                     {service.description && (
-                      <p className="mt-2 line-clamp-2 text-sm text-slate-600">
+                      <CardDescription className="line-clamp-2">
                         {service.description}
-                      </p>
+                      </CardDescription>
                     )}
-                  </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {formatServicePrice(service)}
-                    </span>
-                    <Link
-                      to={`/services/${service.id}`}
-                      className="rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                    >
-                      View details
-                    </Link>
-                  </div>
-                </article>
+                  </CardHeader>
+                  <CardFooter className="flex items-center justify-between border-t border-border pt-4">
+                    <div>
+                      <p className="text-sm font-bold text-foreground">
+                        {formatServicePriceLabel(service)}
+                      </p>
+                      {service.durationMinutes && (
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                          <Clock aria-hidden="true" className="h-3 w-3" />
+                          <span>{service.durationMinutes} mins</span>
+                        </p>
+                      )}
+                    </div>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link to={`/services/${service.id}`}>View details</Link>
+                    </Button>
+                  </CardFooter>
+                </Card>
               ))}
             </div>
 
-            {servicesPage.totalPages > 1 && (
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  disabled={page <= 0}
-                  onClick={() => updateFilters(categoryId, queryText, page - 1)}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <span className="text-xs text-slate-600">
-                  Page {page + 1} of {servicesPage.totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={page + 1 >= servicesPage.totalPages}
-                  onClick={() => updateFilters(categoryId, queryText, page + 1)}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-            )}
+            <Pagination
+              page={servicesPage.page}
+              totalPages={servicesPage.totalPages}
+              totalItems={servicesPage.totalElements}
+              onPageChange={(nextPage) =>
+                updateParams({
+                  categoryId: activeCategoryId || undefined,
+                  q: activeQuery || undefined,
+                  page: nextPage,
+                })
+              }
+            />
           </>
         )}
       </div>

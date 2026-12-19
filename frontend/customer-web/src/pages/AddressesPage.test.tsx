@@ -80,7 +80,7 @@ describe('AddressesPage', () => {
       ),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add address' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add address' })[0]);
     fireEvent.change(screen.getByLabelText('Label'), {
       target: { value: 'Home' },
     });
@@ -142,6 +142,9 @@ describe('AddressesPage', () => {
       await screen.findByRole('heading', { name: 'Home' }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm delete' }),
+    );
 
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith('addr-1');

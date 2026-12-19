@@ -1,12 +1,31 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, MapPin } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { z } from 'zod';
-import { CustomerLayout } from '../components/CustomerLayout';
+import { AccountSettingsShell } from '../components/AccountSettingsShell';
 import { ChangePasswordSection } from '../components/ChangePasswordSection';
+import { CustomerLayout } from '../components/CustomerLayout';
 import { RecentServicesSection } from '../components/RecentServicesSection';
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
+import { Avatar } from '../components/ui/avatar';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../components/ui/card';
+import { EmptyState } from '../components/ui/empty-state';
+import { ErrorState } from '../components/ui/error-state';
+import { FormField } from '../components/ui/form-field';
+import { Input } from '../components/ui/input';
+import { Skeleton } from '../components/ui/skeleton';
+import { toast } from '../components/ui/toast';
 import { extractApiErrorMessage } from '../lib/authApi';
 import {
   fetchMyAddresses,
@@ -38,8 +57,12 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export function ProfilePage() {
   const queryClient = useQueryClient();
+  const location = useLocation();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const activeSection =
+    location.hash === '#security' ? 'security' : ('profile' as const);
 
   const {
     data: profile,
@@ -90,10 +113,13 @@ export function ProfilePage() {
       queryClient.setQueryData(['my-profile'], updated);
       setErrorMessage(null);
       setStatusMessage('Profile saved.');
+      toast.success('Profile saved.');
     },
     onError: (err) => {
+      const msg = extractApiErrorMessage(err, 'Failed to update profile');
       setStatusMessage(null);
-      setErrorMessage(extractApiErrorMessage(err, 'Failed to update profile'));
+      setErrorMessage(msg);
+      toast.error(msg);
     },
   });
 
@@ -109,211 +135,223 @@ export function ProfilePage() {
 
   return (
     <CustomerLayout>
-      <div className="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-bold text-slate-900">My Profile</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Keep your contact details up to date for service bookings.
-        </p>
-
-        {isLoading && (
-          <p className="mt-6 text-sm text-slate-600">Loading profile...</p>
-        )}
-
-        {isError && (
-          <div className="mt-6 rounded-md border border-red-200 bg-red-50 p-4">
-            <p className="text-sm text-red-700">Unable to load profile.</p>
-            <button
-              type="button"
-              onClick={() => {
-                void refetch();
-              }}
-              className="mt-2 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {profile && (
-          <form
-            onSubmit={(e) => {
-              void handleSubmit(onSubmit)(e);
-            }}
-            className="mt-6 space-y-4"
-            noValidate
-          >
-            <div>
-              <label
-                htmlFor="profile-email"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Email
-              </label>
-              <input
-                id="profile-email"
-                type="email"
-                value={profile.email}
-                disabled
-                className="mt-1 w-full rounded-md border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-600"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="profile-name"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Full name
-              </label>
-              <input
-                id="profile-name"
-                type="text"
-                {...register('name')}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-              />
-              {errors.name && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.name.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="profile-phone"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Phone number
-              </label>
-              <input
-                id="profile-phone"
-                type="tel"
-                placeholder="9876543210"
-                {...register('phone')}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-              />
-              {errors.phone && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.phone.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="profile-photo-url"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Photo URL
-              </label>
-              <input
-                id="profile-photo-url"
-                type="url"
-                placeholder="https://example.com/photo.jpg"
-                {...register('photoUrl')}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-              />
-              {errors.photoUrl && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.photoUrl.message}
-                </p>
-              )}
-            </div>
-
-            {statusMessage && (
-              <p
-                role="status"
-                className="rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-              >
-                {statusMessage}
-              </p>
+      <AccountSettingsShell
+        activeSection={activeSection}
+        title="My Profile"
+        description="Keep your contact details, saved addresses, and password up to date."
+      >
+        <Card>
+          <CardHeader>
+            {profile && (
+              <div className="mb-2 flex items-center gap-3">
+                <Avatar
+                  name={profile.name}
+                  src={profile.photoUrl ?? undefined}
+                  size="lg"
+                />
+                <div>
+                  <CardTitle className="text-lg">{profile.name}</CardTitle>
+                  <CardDescription>{profile.email}</CardDescription>
+                </div>
+              </div>
+            )}
+            {!profile && (
+              <>
+                <CardTitle className="text-lg">Contact Details</CardTitle>
+                <CardDescription>
+                  Update the name and phone number shared with your assigned
+                  provider.
+                </CardDescription>
+              </>
+            )}
+          </CardHeader>
+          <CardContent>
+            {isLoading && (
+              <div className="space-y-4" aria-label="Loading profile">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
             )}
 
-            {errorMessage && (
-              <p
-                role="alert"
-                className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700"
-              >
-                {errorMessage}
-              </p>
+            {isError && (
+              <ErrorState
+                title="Unable to load profile"
+                message="Your profile details could not be loaded right now."
+                onRetry={() => {
+                  void refetch();
+                }}
+              />
             )}
 
-            <button
-              type="submit"
-              disabled={mutation.isPending}
-              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-            >
-              {mutation.isPending ? 'Saving...' : 'Save profile'}
-            </button>
-          </form>
-        )}
+            {profile && (
+              <form
+                onSubmit={(e) => {
+                  void handleSubmit(onSubmit)(e);
+                }}
+                className="space-y-4"
+                noValidate
+              >
+                <FormField label="Email" htmlFor="profile-email">
+                  <Input
+                    id="profile-email"
+                    type="email"
+                    value={profile.email}
+                    disabled
+                  />
+                </FormField>
 
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+                <FormField
+                  label="Full name"
+                  htmlFor="profile-name"
+                  error={errors.name?.message}
+                  required
+                >
+                  <Input
+                    id="profile-name"
+                    type="text"
+                    aria-invalid={Boolean(errors.name)}
+                    {...register('name')}
+                  />
+                </FormField>
+
+                <FormField
+                  label="Phone number"
+                  htmlFor="profile-phone"
+                  hint="10-digit Indian mobile number (e.g. 9876543210)"
+                  error={errors.phone?.message}
+                >
+                  <Input
+                    id="profile-phone"
+                    type="tel"
+                    placeholder="9876543210"
+                    aria-invalid={Boolean(errors.phone)}
+                    {...register('phone')}
+                  />
+                </FormField>
+
+                <FormField
+                  label="Photo URL"
+                  htmlFor="profile-photo-url"
+                  error={errors.photoUrl?.message}
+                >
+                  <Input
+                    id="profile-photo-url"
+                    type="url"
+                    placeholder="https://example.com/photo.jpg"
+                    aria-invalid={Boolean(errors.photoUrl)}
+                    {...register('photoUrl')}
+                  />
+                </FormField>
+
+                {statusMessage && (
+                  <Alert variant="success">
+                    <AlertTitle>Profile updated</AlertTitle>
+                    <AlertDescription>{statusMessage}</AlertDescription>
+                  </Alert>
+                )}
+
+                {errorMessage && (
+                  <Alert variant="danger">
+                    <AlertTitle>Unable to save profile</AlertTitle>
+                    <AlertDescription>{errorMessage}</AlertDescription>
+                  </Alert>
+                )}
+
+                <Button type="submit" loading={mutation.isPending}>
+                  Save profile
+                </Button>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Saved Addresses
-              </h2>
-              <p className="text-xs text-slate-600">
+              <CardTitle className="text-lg">Saved Addresses</CardTitle>
+              <CardDescription>
                 Summary of addresses on your account.
-              </p>
+              </CardDescription>
             </div>
-            <Link
-              to="/addresses"
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Manage addresses
-            </Link>
-          </div>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/addresses">
+                Manage addresses
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {addressesLoading && (
+              <div className="space-y-2">
+                <Skeleton className="h-14 w-full" />
+              </div>
+            )}
 
-          {addressesLoading && (
-            <p className="mt-3 text-sm text-slate-600">Loading addresses...</p>
-          )}
-          {addressesError && (
-            <p className="mt-3 text-sm text-red-700">
-              Could not load saved addresses.
-            </p>
-          )}
-          {!addressesLoading && !addressesError && (
-            <>
-              <p className="mt-3 text-xs font-medium text-slate-700">
-                {addresses && addresses.length > 0
-                  ? `${addresses.length} saved ${addresses.length === 1 ? 'address' : 'addresses'}`
-                  : 'No addresses saved yet.'}
-              </p>
-              {addresses && addresses.length > 0 && (
-                <ul className="mt-3 space-y-2">
-                  {addresses.map((address) => (
-                    <li
-                      key={address.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700"
-                    >
-                      <div>
-                        <span className="font-semibold text-slate-900">
-                          {address.label}
-                        </span>
-                        {address.isDefault && (
-                          <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                            Default
-                          </span>
-                        )}
-                        <p className="text-slate-600">
-                          {address.line1}, {address.city}, {address.state}{' '}
-                          {address.pincode}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </section>
+            {addressesError && (
+              <Alert variant="danger">
+                <AlertTitle>Could not load saved addresses</AlertTitle>
+                <AlertDescription>
+                  Open Manage addresses to view or update your locations.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {!addressesLoading && !addressesError && (
+              <>
+                <p className="mb-3 text-xs font-medium text-muted-foreground">
+                  {addresses && addresses.length > 0
+                    ? `${addresses.length} saved ${addresses.length === 1 ? 'address' : 'addresses'}`
+                    : 'No addresses saved yet.'}
+                </p>
+
+                {addresses && addresses.length === 0 && (
+                  <EmptyState
+                    icon={<MapPin aria-hidden="true" className="h-5 w-5" />}
+                    title="No saved addresses"
+                    description="Add a home or workplace address for faster booking."
+                    action={
+                      <Button asChild size="sm">
+                        <Link to="/addresses">Add address</Link>
+                      </Button>
+                    }
+                  />
+                )}
+
+                {addresses && addresses.length > 0 && (
+                  <ul className="space-y-2">
+                    {addresses.map((address) => (
+                      <li
+                        key={address.id}
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-foreground">
+                              {address.label}
+                            </span>
+                            {address.isDefault && (
+                              <Badge variant="success">Default</Badge>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-muted-foreground">
+                            {address.line1}, {address.city}, {address.state}{' '}
+                            {address.pincode}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
 
         <ChangePasswordSection />
 
         <RecentServicesSection />
-      </div>
+      </AccountSettingsShell>
     </CustomerLayout>
   );
 }

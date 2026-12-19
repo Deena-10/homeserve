@@ -33,6 +33,14 @@ jobs:
           chmod +x mvnw
           ./mvnw test -B
 
+  ui-kit-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify UI kit sync
+        shell: pwsh
+        run: ./scripts/sync-ui-kit.ps1 -Check
+
   frontend:
     runs-on: ubuntu-latest
     strategy:

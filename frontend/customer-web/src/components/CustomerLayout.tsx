@@ -175,12 +175,14 @@ export function CustomerLayout({ children }: CustomerLayoutProps) {
                       variant="ghost"
                       size="sm"
                       className="hidden gap-2 px-2 sm:inline-flex"
-                      aria-label="Account menu"
                     >
-                      <Avatar name={user.name} size="sm" />
+                      <span aria-hidden="true">
+                        <Avatar name={user.name} size="sm" />
+                      </span>
                       <span className="max-w-[120px] truncate text-sm font-medium text-foreground">
                         {user.name}
                       </span>
+                      <span className="sr-only">account menu</span>
                       <ChevronDown
                         aria-hidden="true"
                         className="h-3.5 w-3.5 text-muted-foreground"

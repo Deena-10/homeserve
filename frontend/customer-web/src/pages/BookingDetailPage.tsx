@@ -347,16 +347,16 @@ export function BookingDetailPage() {
                 </div>
 
                 {booking.completionOtp && (
-                  <div className="mt-4 flex flex-col justify-between gap-4 rounded-xl border border-warning/30 bg-warning-subtle p-4 sm:flex-row sm:items-center">
+                  <div className="mt-4 flex flex-col justify-between gap-4 rounded-xl border border-warning/30 bg-warning-subtle p-4 text-warning-subtle-foreground sm:flex-row sm:items-center">
                     <div className="space-y-1">
-                      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-warning-foreground">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-warning-subtle-foreground">
                         <KeyRound aria-hidden="true" className="h-3.5 w-3.5" />
                         Completion OTP
                       </p>
                       <p className="font-mono text-2xl font-bold tracking-widest text-foreground">
                         {booking.completionOtp}
                       </p>
-                      <p className="text-xs text-warning-foreground">
+                      <p className="text-xs text-warning-subtle-foreground">
                         Share this 6-digit code with your provider only after
                         the work is finished.
                       </p>

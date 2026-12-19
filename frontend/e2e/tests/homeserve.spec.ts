@@ -68,15 +68,20 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       await customerPage.getByLabel('Full name').fill(`${customerFirstName} User`);
       await customerPage.getByLabel('Email').fill(customerEmail);
       await customerPage.getByLabel('Phone').fill(`9777${suffix}`);
-      await customerPage.getByLabel('Password').fill('DemoPass123!');
+      await customerPage.getByLabel('Password', { exact: true }).fill('DemoPass123!');
       await customerPage.getByRole('button', { name: 'Register' }).click();
       await expect(
-        customerPage.getByRole('heading', { name: 'Customer Portal' }),
+        customerPage.getByRole('heading', {
+          name: 'Home services, booked with confidence',
+        }),
       ).toBeVisible();
 
       // Ensure customer has a Coimbatore address matching seeded providers
       await customerPage.goto(`${CUSTOMER_URL}/addresses`);
-      await customerPage.getByRole('button', { name: 'Add address' }).click();
+      await customerPage
+        .getByRole('button', { name: 'Add address' })
+        .first()
+        .click();
       await customerPage.getByLabel('Label').fill('E2E Home');
       await customerPage.getByLabel('Address line 1').fill('15 Race Course');
       await customerPage.getByLabel('City').fill('Coimbatore');
@@ -94,9 +99,21 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       await customerPage
         .getByLabel('Preferred date and time')
         .fill(formatUniqueFutureDateTimeLocal());
+      await customerPage
+        .getByRole('button', { name: 'Continue to address' })
+        .click();
+      await customerPage
+        .getByRole('button', { name: 'Continue to details' })
+        .click();
       await customerPage.getByLabel('Problem description').fill(uniqueNote);
       await customerPage
+        .getByRole('button', { name: 'Review booking' })
+        .click();
+      await customerPage
         .getByRole('button', { name: 'Request booking' })
+        .click();
+      await customerPage
+        .getByRole('link', { name: 'View booking details' })
         .click();
 
       await expect(customerPage).toHaveURL(/\/bookings\/[0-9a-f-]+$/);
@@ -109,7 +126,7 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       // Provider logs in, accepts the matching request, completes with OTP
       await providerPage.goto(`${PROVIDER_URL}/login`);
       await providerPage.getByLabel('Email').fill('provider1@example.com');
-      await providerPage.getByLabel('Password').fill('DemoPass123!');
+      await providerPage.getByLabel('Password', { exact: true }).fill('DemoPass123!');
       await providerPage.getByRole('button', { name: 'Sign in' }).click();
       await expect(
         providerPage.getByRole('heading', { name: 'New Requests' }),
@@ -176,7 +193,7 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       await providerPage.getByLabel('Full name').fill('E2E Provider');
       await providerPage.getByLabel('Email').fill(providerEmail);
       await providerPage.getByLabel('Phone').fill(`9888${suffix}`);
-      await providerPage.getByLabel('Password').fill('DemoPass123!');
+      await providerPage.getByLabel('Password', { exact: true }).fill('DemoPass123!');
       await providerPage.getByRole('button', { name: 'Register' }).click();
 
       await expect(
@@ -218,7 +235,7 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
       // Admin reviews and approves
       await adminPage.goto(`${ADMIN_URL}/login`);
       await adminPage.getByLabel('Email').fill(adminEmail);
-      await adminPage.getByLabel('Password').fill(adminPassword);
+      await adminPage.getByLabel('Password', { exact: true }).fill(adminPassword);
       await adminPage.getByRole('button', { name: 'Sign in' }).click();
 
       const providersNav = adminPage.getByRole('link', {
@@ -249,10 +266,12 @@ test.describe.serial('HomeServe MVP end-to-end flows', () => {
     await page.getByLabel('Full name').fill('Session Expiry User');
     await page.getByLabel('Email').fill(`e2e.exp.${suffix}@example.com`);
     await page.getByLabel('Phone').fill(`9666${suffix}`);
-    await page.getByLabel('Password').fill('DemoPass123!');
+    await page.getByLabel('Password', { exact: true }).fill('DemoPass123!');
     await page.getByRole('button', { name: 'Register' }).click();
     await expect(
-      page.getByRole('heading', { name: 'Customer Portal' }),
+      page.getByRole('heading', {
+        name: 'Home services, booked with confidence',
+      }),
     ).toBeVisible();
 
     // Corrupt access + refresh tokens in storage so refresh fails with 401

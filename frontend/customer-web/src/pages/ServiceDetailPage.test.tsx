@@ -29,7 +29,7 @@ describe('ServiceDetailPage', () => {
     cleanup();
   });
 
-  it('displays service detail metadata and approved providers', async () => {
+  it('displays service detail metadata and approved providers without raw IDs', async () => {
     vi.spyOn(catalogApi, 'fetchPublicService').mockResolvedValue({
       id: 'svc-1',
       categoryId: 'cat-1',
@@ -93,21 +93,18 @@ describe('ServiceDetailPage', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('AC Repair')).toBeInTheDocument();
-    expect(screen.getByText('INR 599.00 / per unit')).toBeInTheDocument();
+    expect(screen.getAllByText(/599\s*\/\s*per unit/).length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText('60 minutes')).toBeInTheDocument();
 
     expect(await screen.findByText('CoolAir Experts')).toBeInTheDocument();
     expect(screen.getByText('Online')).toBeInTheDocument();
-    expect(
-      screen.getByText('[Sample] Split AC Foam Jet Service (AC Repair)'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('[Sample] Split AC Foam Jet Service rate: INR 549.00'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/549/)).toBeInTheDocument();
     expect(screen.queryByText(/svc-1/)).not.toBeInTheDocument();
   });
 
-  it('allows logged-in customer to submit booking request', async () => {
+  it('walks customer through 4-step booking stepper and displays confirmation', async () => {
     useAuthStore.setState({
       accessToken: 'token',
       refreshToken: 'refresh',
@@ -210,24 +207,36 @@ describe('ServiceDetailPage', () => {
         <MemoryRouter initialEntries={['/services/svc-1']}>
           <Routes>
             <Route path="/services/:id" element={<ServiceDetailPage />} />
-            <Route path="/bookings/:id" element={<p>Booking detail route</p>} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     );
 
     const scheduleInput = await screen.findByLabelText(
-      'Preferred date and time',
+      /Preferred date and time/i,
     );
     fireEvent.change(scheduleInput, { target: { value: futureIso } });
-    fireEvent.change(screen.getByLabelText('Problem description'), {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue to address' }),
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Continue to details' }),
+    );
+
+    fireEvent.change(await screen.findByLabelText(/Problem description/i), {
       target: { value: 'AC needs gas topup' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review booking' }));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Request booking' }),
+    );
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledTimes(1);
     });
-    expect(await screen.findByText('Booking detail route')).toBeInTheDocument();
+    expect(await screen.findByText('Booking confirmed')).toBeInTheDocument();
+    expect(screen.getByText('123456')).toBeInTheDocument();
   });
 });

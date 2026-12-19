@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
+import { ShieldAlert } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
+import { Button } from './ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { useAuthStore } from '../store/authStore';
 import type { Role } from '../types/auth';
 
@@ -17,21 +20,24 @@ export function ProtectedRoute({ allowedRole, children }: ProtectedRouteProps) {
 
   if (user.role !== allowedRole) {
     return (
-      <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
-        <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-          <h1 className="text-xl font-bold text-slate-900">Access denied</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            This portal requires the {allowedRole} role. You are signed in as{' '}
-            {user.role}.
-          </p>
-          <button
-            type="button"
-            onClick={() => clearSession()}
-            className="mt-6 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-          >
-            Sign out
-          </button>
-        </div>
+      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground">
+        <Card className="w-full max-w-md shadow-md">
+          <CardHeader>
+            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-danger-subtle text-danger-subtle-foreground">
+              <ShieldAlert aria-hidden="true" className="h-5 w-5" />
+            </div>
+            <CardTitle>Access denied</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              This portal requires the {allowedRole} role. You are currently
+              signed in as {user.role}.
+            </p>
+            <Button type="button" onClick={() => clearSession()}>
+              Sign out
+            </Button>
+          </CardContent>
+        </Card>
       </main>
     );
   }

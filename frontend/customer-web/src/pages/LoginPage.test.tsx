@@ -1,11 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../lib/authApi';
 import { useAuthStore } from '../store/authStore';
 import { LoginPage } from './LoginPage';
 
 describe('LoginPage', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     useAuthStore.getState().clearSession();
     vi.restoreAllMocks();
@@ -90,5 +100,22 @@ describe('LoginPage', () => {
       await screen.findByText('This account does not have CUSTOMER access.'),
     ).toBeInTheDocument();
     expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it('toggles password visibility between masked and plain text', () => {
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const pwd = screen.getByLabelText('Password');
+    expect(pwd).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(pwd).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(pwd).toHaveAttribute('type', 'password');
   });
 });

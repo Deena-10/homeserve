@@ -25,17 +25,19 @@ export function FormField({
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label
-        htmlFor={htmlFor}
-        className="block text-sm font-medium text-foreground"
-      >
-        {label}
+      <div className="flex items-center gap-1">
+        <label
+          htmlFor={htmlFor}
+          className="block text-sm font-medium text-foreground"
+        >
+          {label}
+        </label>
         {required && (
-          <span aria-hidden="true" className="ml-1 text-danger">
+          <span aria-hidden="true" className="text-sm font-medium text-danger">
             *
           </span>
         )}
-      </label>
+      </div>
       {children}
       {hint && !error && (
         <p id={hintId} className="text-xs text-muted-foreground">
